@@ -1,0 +1,10 @@
+# Local working files
+CLAUDE.md
+vault/
+.claude/
+.obsidian/
+
+# Secrets
+.env
+.env.*
+!.env.example
