@@ -21,3 +21,8 @@ export function manilaToUtc(value: string): string | null {
   if (Number.isNaN(time) || !new Date(time).toISOString().startsWith(value)) return null;
   return new Date(time - 8 * 60 * 60 * 1000).toISOString();
 }
+
+// The reverse, for filling in a datetime-local field from a stored time.
+export function utcToManila(value: string): string {
+  return new Date(Date.parse(value) + 8 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}

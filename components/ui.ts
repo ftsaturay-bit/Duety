@@ -7,9 +7,11 @@ export const card =
   "w-full max-w-sm rounded-card border border-line bg-card p-6 sm:p-8";
 
 export const cardWide =
-  "w-full max-w-xl rounded-card border border-line bg-card p-6 sm:p-8";
+  "w-full max-w-2xl rounded-card border border-line bg-card p-6 sm:p-8";
 
 export const heading = "text-2xl font-semibold tracking-tight";
+
+export const sectionHeading = "text-sm font-semibold";
 
 export const hint = "text-sm text-muted";
 

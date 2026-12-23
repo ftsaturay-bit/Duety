@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, type ReactNode } from "react";
 import { errorText } from "@/components/ui";
 
 type Props = {
@@ -26,12 +26,17 @@ export function ActionForm({
   const [error, formAction, pending] = useActionState(action, "");
 
   return (
-    <>
+    <div>
       <form
         action={formAction}
         className={className}
+        // Submitted by hand because React clears the fields after a form action,
+        // which would lose what the person typed when there's an error.
         onSubmit={(event) => {
-          if (confirm && !window.confirm(confirm)) event.preventDefault();
+          event.preventDefault();
+          if (confirm && !window.confirm(confirm)) return;
+          const data = new FormData(event.currentTarget);
+          startTransition(() => formAction(data));
         }}
       >
         {children}
@@ -44,6 +49,6 @@ export function ActionForm({
           {error}
         </p>
       )}
-    </>
+    </div>
   );
 }
