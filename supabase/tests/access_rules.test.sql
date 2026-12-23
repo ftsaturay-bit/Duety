@@ -149,7 +149,8 @@ $$, '42501', null, 'member cannot insert into activity_log directly');
 select throws_ok($$ update public.projects set invite_token = 'x' $$,
   '42501', null, 'nobody can change the invite token directly');
 
-update public.members set job_title = 'Boss' where user_id = '00000000-0000-0000-0000-0000000000b2';
+select throws_ok($$ update public.members set job_title = 'Boss' $$,
+  '42501', null, 'member cannot update job titles directly');
 select lives_ok($$
   insert into public.proof (task_id, kind, url)
   values ('22222222-2222-2222-2222-222222222222', 'link', 'https://example.test/video')
@@ -162,15 +163,12 @@ $$, 'member can upload to the project''s proof folder');
 -- Leader ------------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
-select is((select job_title from public.members where user_id = '00000000-0000-0000-0000-0000000000b2'),
-  null, 'a non-leader cannot set job titles');
 select throws_ok($$
   insert into public.proof (task_id, kind, url)
   values ('22222222-2222-2222-2222-222222222222', 'link', 'https://example.test/other')
 $$, '42501', null, 'someone who does not own the task cannot add proof');
-update public.members set job_title = 'Designer' where user_id = '00000000-0000-0000-0000-0000000000b2';
-select is((select job_title from public.members where user_id = '00000000-0000-0000-0000-0000000000b2'),
-  'Designer', 'leader sets a member''s job title');
+select throws_ok($$ update public.members set job_title = 'Designer' $$,
+  '42501', null, 'leader cannot update job titles directly, only through set_job_title');
 select is((select count(*) from public.profiles)::int, 3,
   'leader sees profiles of their project''s people, pending included, not the outsider');
 update public.profiles set name = 'Hacked' where id = '00000000-0000-0000-0000-0000000000b2';

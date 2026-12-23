@@ -11,3 +11,13 @@ const manila = new Intl.DateTimeFormat("en-PH", {
 export function formatManila(value: Date | string): string {
   return manila.format(typeof value === "string" ? new Date(value) : value);
 }
+
+// Read a datetime-local value ("2026-03-10T10:15") as Philippine time and
+// return it as a UTC ISO string, or null if it isn't a real date and time.
+export function manilaToUtc(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const time = Date.parse(`${value}:00Z`);
+  // Date rolls Feb 30 over to March, so check the value survives unchanged.
+  if (Number.isNaN(time) || !new Date(time).toISOString().startsWith(value)) return null;
+  return new Date(time - 8 * 60 * 60 * 1000).toISOString();
+}

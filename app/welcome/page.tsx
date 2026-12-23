@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/profile";
+import { safeNext } from "@/lib/safe-next";
 import { confirmAge, signOut } from "@/app/actions";
 import { CardSkeleton } from "@/components/card-skeleton";
 import { buttonPrimary, buttonText, card, errorText, heading, hint, page } from "@/components/ui";
@@ -24,9 +25,10 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
 
 async function WelcomeCard({ searchParams }: Pick<PageProps<"/welcome">, "searchParams">) {
   const profile = await requireProfile();
-  if (profile.age_confirmed_at) redirect("/");
+  const { error, next: nextParam } = await searchParams;
+  const next = safeNext(typeof nextParam === "string" ? nextParam : null);
+  if (profile.age_confirmed_at) redirect(next);
 
-  const { error } = await searchParams;
   const message = typeof error === "string" ? errors[error] : undefined;
 
   return (
@@ -37,6 +39,7 @@ async function WelcomeCard({ searchParams }: Pick<PageProps<"/welcome">, "search
       <p className={`${hint} mt-2`}>Duety is for people aged 13 and older.</p>
 
       <form action={confirmAge} className="mt-6 space-y-6">
+        <input type="hidden" name="next" value={next} />
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
