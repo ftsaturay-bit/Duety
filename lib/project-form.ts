@@ -7,18 +7,18 @@ export type ProjectFormError =
   | "prof_email_invalid"
   | "approval_invalid";
 
-// Checks the create form. Fields: name, final_deadline (datetime-local, read as
+// Checks the settings form. Fields: final_deadline (datetime-local, read as
 // Philippine time), prof_email, approval_mode, approval_count (count mode only).
-// `args` can go straight to supabase.rpc("create_project", args).
-export function parseProjectForm(form: FormData) {
+// A past deadline is left to update_project_settings unless requireFuture is
+// set, because the leader may keep one that has already passed.
+export function parseSettingsForm(form: FormData, requireFuture = false) {
   const text = (field: string) => String(form.get(field) ?? "").trim();
   const errors: ProjectFormError[] = [];
 
-  const name = text("name");
-  if (!name || name.length > 120) errors.push("name_invalid");
-
   const deadline = manilaToUtc(text("final_deadline"));
-  if (!deadline || Date.parse(deadline) <= Date.now()) errors.push("deadline_invalid");
+  if (!deadline || (requireFuture && Date.parse(deadline) <= Date.now())) {
+    errors.push("deadline_invalid");
+  }
 
   const email = text("prof_email");
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -39,11 +39,23 @@ export function parseProjectForm(form: FormData) {
   return {
     ok: true as const,
     args: {
-      p_name: name,
       p_final_deadline: deadline,
       p_prof_email: email,
       p_approval_mode: mode,
       p_approval_count: count === null ? null : Number(count),
     },
   };
+}
+
+// Checks the create form: the settings plus a name. `args` can go straight to
+// supabase.rpc("create_project", args).
+export function parseProjectForm(form: FormData) {
+  const settings = parseSettingsForm(form, true);
+  const name = String(form.get("name") ?? "").trim();
+  if (!name || name.length > 120) {
+    const errors: ProjectFormError[] = ["name_invalid"];
+    return { ok: false as const, errors: settings.ok ? errors : errors.concat(settings.errors) };
+  }
+  if (!settings.ok) return settings;
+  return { ok: true as const, args: { p_name: name, ...settings.args } };
 }

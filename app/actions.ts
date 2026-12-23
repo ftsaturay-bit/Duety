@@ -2,9 +2,10 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseProjectForm, type ProjectFormError } from "@/lib/project-form";
+import { parseProjectForm, parseSettingsForm, type ProjectFormError } from "@/lib/project-form";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
+import { parseHours, parseTaskForm } from "@/lib/task-form";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -79,4 +80,97 @@ export async function setJobTitle(_previous: string, formData: FormData): Promis
   if (error) return tryAgain;
   refresh();
   return "";
+}
+
+// Error names raised by the task, plan and settings functions in the database.
+const messages: Record<string, string> = {
+  not_leader: "Only the leader can do this.",
+  not_a_member: "Only members of this project can do this.",
+  title_invalid: "Enter a title of up to 120 characters.",
+  size_invalid: "Choose a size.",
+  difficulty_invalid: "Choose a difficulty.",
+  deadline_invalid: "Enter a deadline in the future.",
+  deadline_after_final: "The task deadline can't be after the project's final deadline.",
+  deadline_before_tasks: "A task is due after that date. Move the task's deadline first.",
+  hours_invalid: "Enter the hours as a number above 0.",
+  hours_over_limit: "A task can't be more than 8 hours. Split it into smaller tasks.",
+  last_safe_start_passed:
+    "There isn't enough time left to finish this before its deadline. Split the task or move the deadline.",
+  owner_not_member: "That person is not an active member of this project.",
+  task_not_open: "Someone else already has this task.",
+  task_locked: "This task was submitted, approved or removed, so it can't be changed.",
+  no_tasks: "Add at least one task before confirming the plan.",
+  prof_email_invalid: "Enter a valid email for your prof.",
+  approval_invalid: "Choose how finished work gets approved.",
+};
+
+async function callAndRefresh(name: string, args: Record<string, unknown>): Promise<string> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(name, args);
+  if (error) return messages[error.message] ?? tryAgain;
+  refresh();
+  return "";
+}
+
+const allMessages = (errors: string[]) => errors.map((error) => messages[error]).join(" ");
+
+// Fields: project_id, owner (a user id, or empty to leave it open), and the
+// ones parseTaskForm reads.
+export async function createTask(_previous: string, formData: FormData): Promise<string> {
+  const form = parseTaskForm(formData);
+  if (!form.ok) return allMessages(form.errors);
+  return callAndRefresh("create_task", {
+    p_project_id: String(formData.get("project_id") ?? ""),
+    p_owner: String(formData.get("owner") ?? "") || null,
+    ...form.args,
+  });
+}
+
+// Fields: task_id and the ones parseTaskForm reads.
+export async function updateTask(_previous: string, formData: FormData): Promise<string> {
+  const form = parseTaskForm(formData);
+  if (!form.ok) return allMessages(form.errors);
+  return callAndRefresh("update_task", {
+    p_task_id: String(formData.get("task_id") ?? ""),
+    ...form.args,
+  });
+}
+
+export async function setTaskHours(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("set_task_hours", {
+    p_task_id: String(formData.get("task_id") ?? ""),
+    p_hours: parseHours(String(formData.get("hours") ?? "")),
+  });
+}
+
+export async function assignTask(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("assign_task", {
+    p_task_id: String(formData.get("task_id") ?? ""),
+    p_owner: String(formData.get("owner") ?? "") || null,
+  });
+}
+
+export async function pickTask(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("pick_task", { p_task_id: String(formData.get("task_id") ?? "") });
+}
+
+export async function removeTask(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("remove_task", { p_task_id: String(formData.get("task_id") ?? "") });
+}
+
+export async function confirmPlan(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("confirm_plan", { p_project_id: String(formData.get("project_id") ?? "") });
+}
+
+// Fields: project_id and the ones parseSettingsForm reads.
+export async function updateProjectSettings(
+  _previous: string,
+  formData: FormData,
+): Promise<string> {
+  const form = parseSettingsForm(formData);
+  if (!form.ok) return allMessages(form.errors);
+  return callAndRefresh("update_project_settings", {
+    p_project_id: String(formData.get("project_id") ?? ""),
+    ...form.args,
+  });
 }
