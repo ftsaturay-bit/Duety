@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseProjectForm, parseSettingsForm, type ProjectFormError } from "@/lib/project-form";
 import { safeNext } from "@/lib/safe-next";
@@ -47,7 +47,14 @@ export async function createProject(
   if (error) {
     return [projectErrors.includes(error.message) ? (error.message as ProjectFormError) : "failed"];
   }
+  refreshSidebar();
   redirect(`/projects/${id}`);
+}
+
+// The sidebar lists projects and stays on screen between pages, so it has to
+// be told when the list changes.
+function refreshSidebar() {
+  revalidatePath("/", "layout");
 }
 
 // The actions below run from ActionForm and return an error message to show.
@@ -59,6 +66,7 @@ export async function acceptInvite(_previous: string, formData: FormData): Promi
     p_token: String(formData.get("token") ?? ""),
   });
   if (error) return tryAgain;
+  refreshSidebar();
   redirect(`/projects/${id}`);
 }
 
@@ -68,6 +76,7 @@ export async function leaveProject(_previous: string, formData: FormData): Promi
     p_project_id: String(formData.get("project_id") ?? ""),
   });
   if (error) return tryAgain;
+  refreshSidebar();
   redirect("/");
 }
 
