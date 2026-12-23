@@ -1,18 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 import { createProject } from "@/app/actions";
+import { ApprovalFields } from "@/components/approval-fields";
 import { buttonPrimary, errorText, hint, input, label } from "@/components/ui";
-
-const modes = [
-  { value: "majority", text: "More than half of the members" },
-  { value: "leader", text: "Only the leader" },
-  { value: "count", text: "A set number of members" },
-];
 
 export function ProjectForm() {
   const [errors, action, pending] = useActionState(createProject, []);
-  const [mode, setMode] = useState("majority");
 
   const error = (name: (typeof errors)[number], message: string) =>
     errors.includes(name) && (
@@ -75,39 +69,7 @@ export function ProjectForm() {
       </div>
 
       <fieldset>
-        <legend className={label}>Who approves finished work?</legend>
-        <div className="space-y-3">
-          {modes.map(({ value, text }) => (
-            <label key={value} className="flex items-center gap-3 text-sm">
-              <input
-                type="radio"
-                name="approval_mode"
-                value={value}
-                checked={mode === value}
-                onChange={() => setMode(value)}
-                className="size-4 shrink-0 accent-ink"
-              />
-              {text}
-            </label>
-          ))}
-        </div>
-        {mode === "count" && (
-          <div className="mt-4">
-            <label htmlFor="approval_count" className={label}>
-              How many members?
-            </label>
-            <input
-              id="approval_count"
-              name="approval_count"
-              type="number"
-              min={1}
-              max={999}
-              className={input}
-              required
-              {...invalid("approval_invalid")}
-            />
-          </div>
-        )}
+        <ApprovalFields countProps={invalid("approval_invalid")} />
         {error("approval_invalid", "Choose an approval rule. A set number must be at least 1.")}
       </fieldset>
 
