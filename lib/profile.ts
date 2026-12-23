@@ -16,3 +16,10 @@ export async function requireProfile() {
 
   return profile;
 }
+
+// Same, but new people confirm their age first, then come back to `path`.
+export async function requireConfirmedProfile(path: string) {
+  const profile = await requireProfile();
+  if (!profile.age_confirmed_at) redirect(`/welcome?next=${encodeURIComponent(path)}`);
+  return profile;
+}
