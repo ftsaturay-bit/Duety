@@ -1,16 +1,11 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { requireConfirmedProfile } from "@/lib/profile";
+import { projectTabs } from "@/lib/project-tabs";
 import { createClient } from "@/lib/supabase/server";
 import { formatManila } from "@/lib/time";
 import { CardSkeleton } from "@/components/card-skeleton";
 import { cardWide, heading, hint } from "@/components/ui";
-
-const tabs = [
-  { path: "", text: "Tasks" },
-  { path: "/members", text: "Members" },
-  { path: "/settings", text: "Settings" },
-] as const;
 
 export type Member = {
   id: string;
@@ -40,11 +35,11 @@ export type ProjectData = {
 
 type Props = {
   params: Promise<{ id: string }>;
-  tab: (typeof tabs)[number]["path"];
+  tab: (typeof projectTabs)[number]["path"];
   children: (data: ProjectData) => ReactNode;
 };
 
-// Loads the project, then shows its name, the tabs and the open tab.
+// Loads the project, then shows its name, the tabs (on phones) and the open tab.
 export function ProjectShell(props: Props) {
   return (
     <Suspense fallback={<CardSkeleton />}>
@@ -93,8 +88,9 @@ async function Shell({ params, tab, children }: Props) {
     <div className={cardWide}>
       <h1 className={`${heading} break-words`}>{project.name}</h1>
       <p className={`${hint} mt-1`}>Due {formatManila(project.final_deadline)}</p>
-      <nav aria-label="Project" className="mt-4 flex gap-6 border-b border-line text-sm">
-        {tabs.map(({ path, text }) => (
+      {/* Wider screens show these in the sidebar instead. */}
+      <nav aria-label="Project" className="mt-4 flex md:hidden gap-6 border-b border-line text-sm">
+        {projectTabs.map(({ path, text }) => (
           <Link
             key={path}
             href={`/projects/${id}${path}`}

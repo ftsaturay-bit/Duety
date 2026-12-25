@@ -3,35 +3,40 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AddIcon, ProjectIcon, TodayIcon } from "@/components/icons";
+import { ProjectBranches } from "@/components/project-branches";
 import { buttonSmall } from "@/components/ui";
 
 type Props = {
-  projects: { id: string; name: string }[];
-  children: ReactNode; // shown at the bottom
+  projects: { id: string; name: string; color?: string }[];
+  children: ReactNode; // shown under Account
 };
+
+const group = "px-3 pt-4 pb-1 text-xs text-muted";
 
 // Always open on wide screens. On phones, a menu button opens it.
 export function Sidebar({ projects, children }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const link = (href: string, text: string, current: boolean) => (
+  const link = (href: string, icon: ReactNode, text: string, current: boolean) => (
     <Link
       href={href}
       onClick={() => setOpen(false)}
       aria-current={current ? "page" : undefined}
-      className={`block rounded-xl px-3 py-2 text-sm break-words transition-colors duration-150 hover:bg-card ${
-        current ? "bg-card font-medium" : ""
+      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-150 ${
+        current ? "bg-sage-pale font-semibold" : "hover:bg-canvas"
       }`}
     >
-      {text}
+      {icon}
+      <span className="min-w-0 break-words">{text}</span>
     </Link>
   );
 
   return (
-    <div className="border-b border-line p-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
+    <div className="border-b border-line bg-card p-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
       <div className="flex items-center justify-between px-3">
-        <span className="font-semibold">Duety</span>
+        <span className="font-serif text-3xl font-semibold">Duety</span>
         <button
           type="button"
           className={`${buttonSmall} md:hidden`}
@@ -43,19 +48,29 @@ export function Sidebar({ projects, children }: Props) {
         </button>
       </div>
       <nav id="sidebar" aria-label="Main" className={`mt-4 space-y-1 md:block ${open ? "" : "hidden"}`}>
-        {link("/", "Dashboard", pathname === "/")}
-        <p className="px-3 pt-4 pb-1 text-xs text-muted">Projects</p>
-        {projects.map((project) => (
-          <div key={project.id}>
-            {link(
-              `/projects/${project.id}`,
-              project.name,
-              pathname.startsWith(`/projects/${project.id}`),
-            )}
-          </div>
-        ))}
-        {link("/projects/new", "+ New project", pathname === "/projects/new")}
-        <div className="pt-4">{children}</div>
+        <p className={group}>You</p>
+        {link("/", <TodayIcon />, "Today", pathname === "/")}
+        <p className={group}>Projects</p>
+        {projects.map((project) => {
+          const href = `/projects/${project.id}`;
+          const isOpen = pathname.startsWith(href);
+          return (
+            <div key={project.id} className={isOpen ? "font-semibold" : ""}>
+              {link(href, <ProjectIcon className={project.color} />, project.name, false)}
+              {isOpen && (
+                <ProjectBranches
+                  href={href}
+                  pathname={pathname}
+                  color={project.color}
+                  onNavigate={() => setOpen(false)}
+                />
+              )}
+            </div>
+          );
+        })}
+        {link("/projects/new", <AddIcon />, "New project", pathname === "/projects/new")}
+        <p className={group}>Account</p>
+        {children}
       </nav>
     </div>
   );
