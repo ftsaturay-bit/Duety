@@ -2,15 +2,29 @@
 
 /* Duety tokens. Source of truth: vault/Reference/Design.md */
 @theme {
-  --color-canvas: #e9e8e3;
+  --color-canvas: #f5f7f3;
   --color-card: #ffffff;
-  --color-ink: #1f1f1f;
-  --color-muted: #6b6a66;
-  --color-line: #d9d8d2;
-  --color-lime: #e4f046;
+  --color-ink: #2b332b;
+  --color-muted: #5f6b60;
+  --color-line: #e3e8e0;
+  --color-sage: #54734f;
+  --color-sage-pale: #e4ece1;
+  --color-gold: #c9a25b;
+  --color-gold-ink: #7a5a1c;
+  --color-gold-pale: #fbf5e8;
+  --color-teal: #27796b;
+  --color-teal-pale: #ddf0ec;
+  --color-plum: #8a4f80;
+  --color-plum-pale: #f0e4ee;
+  --color-blue: #3f6a9c;
+  --color-blue-pale: #e1ebf5;
+  --color-cocoa: #80604d;
+  --color-cocoa-pale: #f0e8e2;
   --color-danger: #b42318;
+  --color-danger-pale: #fbecea;
   --radius-card: 24px;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
 }
 
 html {
@@ -18,15 +32,15 @@ html {
 }
 
 body {
-  background: var(--color-canvas);
+  background: var(--color-canvas) radial-gradient(#dce4d8 1px, transparent 1px) 0 0 / 16px 16px;
   color: var(--color-ink);
 }
 
-/* Dark ring for contrast, lime glow for the Duety look. */
+/* Dark ring for contrast, sage glow for the Duety look. */
 :focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 6px var(--color-lime);
+  box-shadow: 0 0 0 6px var(--color-sage-pale);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,16 +9,21 @@ export const card =
 export const cardWide =
   "w-full max-w-2xl rounded-card border border-line bg-card p-6 sm:p-8";
 
-export const heading = "text-2xl font-semibold tracking-tight";
+// One block on a screen with several.
+export const panelShape = "min-w-0 rounded-card border p-5";
 
-export const sectionHeading = "text-sm font-semibold";
+export const panel = `${panelShape} border-line bg-card`;
+
+export const heading = "font-serif text-4xl leading-tight font-medium";
+
+export const sectionHeading = "font-serif text-2xl font-medium";
 
 export const hint = "text-sm text-muted";
 
 const pill =
   "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 
-export const buttonPrimary = `${pill} bg-ink text-white hover:bg-black`;
+export const buttonPrimary = `${pill} bg-sage text-white hover:bg-ink`;
 
 export const buttonSecondary = `${pill} border border-line bg-card text-ink hover:bg-canvas`;
 
