@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 type IconProps = { className?: string };
 
 // Small line icons. Decorative: the text beside them says what they mean.
-function Icon({ children, className = "text-sage" }: IconProps & { children: ReactNode }) {
+function Icon({ children, className = "text-main" }: IconProps & { children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -68,5 +68,11 @@ export const WaitingIcon = () => (
 export const ActivityIcon = () => (
   <Icon>
     <path d="M3 12h4l3-8 4 16 3-8h4" />
+  </Icon>
+);
+
+export const ThemeIcon = () => (
+  <Icon>
+    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
   </Icon>
 );

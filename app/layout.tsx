@@ -1,26 +1,35 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Nunito_Sans } from "next/font/google";
+import { Inter, Lora } from "next/font/google";
 import "./globals.css";
 
-const nunitoSans = Nunito_Sans({
-  variable: "--font-nunito-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
 // Titles only.
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const lora = Lora({
+  variable: "--font-lora",
   subsets: ["latin"],
-  weight: ["500", "600"],
 });
 
 export const metadata: Metadata = {
   title: "Duety",
 };
 
+// Runs before the page is drawn, so a saved mode doesn't flash the other one first.
+const applySavedTheme = `try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${nunitoSans.variable} ${cormorant.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${lora.variable} h-full antialiased`}
+      suppressHydrationWarning // the script below may add data-theme
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: applySavedTheme }} />
+      </head>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );

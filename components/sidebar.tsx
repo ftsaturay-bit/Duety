@@ -25,7 +25,7 @@ export function Sidebar({ projects, children }: Props) {
       onClick={() => setOpen(false)}
       aria-current={current ? "page" : undefined}
       className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-150 ${
-        current ? "bg-sage-pale font-semibold" : "hover:bg-canvas"
+        current ? "bg-soft font-semibold" : "hover:bg-soft"
       }`}
     >
       {icon}
@@ -34,9 +34,9 @@ export function Sidebar({ projects, children }: Props) {
   );
 
   return (
-    <div className="border-b border-line bg-card p-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
+    <div className="border-b border-line bg-side p-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
       <div className="flex items-center justify-between px-3">
-        <span className="font-serif text-3xl font-semibold">Duety</span>
+        <span className="font-serif text-2xl font-semibold">Duety</span>
         <button
           type="button"
           className={`${buttonSmall} md:hidden`}

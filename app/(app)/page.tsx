@@ -8,7 +8,6 @@ import { createClient } from "@/lib/supabase/server";
 import { formatManilaShort, greeting, timeAgo } from "@/lib/time";
 import { CardSkeleton } from "@/components/card-skeleton";
 import { Clock, Countdown } from "@/components/clock";
-import DotGrid from "@/components/dot-grid";
 import {
   ActivityIcon,
   CalendarIcon,
@@ -31,24 +30,9 @@ export const metadata = { title: "Today · Duety" };
 
 export default function TodayPage() {
   return (
-    <>
-      {/* Beside the sidebar and behind the cards. It stays put while the page scrolls. */}
-      <div className="fixed inset-0 -z-10 bg-canvas md:left-60" aria-hidden="true">
-        <DotGrid
-          baseColor="#dce4d8"
-          activeColor="#54734f"
-          dotSize={4}
-          gap={22}
-          bounce={0.7}
-          tension={0.3}
-          stretch={0.4}
-          glow={0.2}
-        />
-      </div>
-      <Suspense fallback={<CardSkeleton />}>
-        <Today />
-      </Suspense>
-    </>
+    <Suspense fallback={<CardSkeleton />}>
+      <Today />
+    </Suspense>
   );
 }
 
@@ -129,7 +113,7 @@ async function Today() {
                   {week.map((day, i) => (
                     <li
                       key={day.date}
-                      className={`rounded-2xl py-2 text-center ${i === 0 ? "bg-sage text-white" : ""}`}
+                      className={`rounded-2xl py-2 text-center ${i === 0 ? "bg-main text-on-main" : ""}`}
                     >
                       <p className={`text-xs ${i === 0 ? "" : "text-muted"}`}>{weekday.format(new Date(day.date))}</p>
                       <p className="font-semibold">{Number(day.date.slice(8))}</p>
@@ -137,7 +121,7 @@ async function Today() {
                         {day.tasks.slice(0, 3).map((task) => (
                           <span
                             key={task.id}
-                            className={`size-2 rounded-full ${i === 0 ? "bg-white" : tints.get(task.project_id)?.dot}`}
+                            className={`size-2 rounded-full ${i === 0 ? "bg-on-main" : tints.get(task.project_id)?.dot}`}
                           />
                         ))}
                         {day.tasks.length > 0 && <span className="sr-only">{day.tasks.length} due</span>}
@@ -150,7 +134,7 @@ async function Today() {
               {next ? (
                 <Countdown start={now} task={next} projectColor={tints.get(next.project_id)?.text} />
               ) : (
-                <section className={`${panelShape} order-2 border-sage/20 bg-sage-pale`} aria-label="Next deadline">
+                <section className={`${panelShape} order-2 border-line bg-side`} aria-label="Next deadline">
                   <h2 className={sectionHeading}>No deadlines coming up</h2>
                   <p className={`${hint} mt-1`}>Your next task will show here.</p>
                 </section>
@@ -215,7 +199,7 @@ async function Today() {
                           aria-hidden="true"
                           className={`grid size-9 shrink-0 place-items-center rounded-full font-semibold ${
                             !row.actor_id || row.actor_id === profile.id
-                              ? "bg-sage-pale text-sage"
+                              ? "bg-soft text-ink"
                               : personTint(row.actor_id).tile
                           }`}
                         >
@@ -247,13 +231,13 @@ function Stat({ icon, count, text }: { icon: ReactNode; count: number; text: str
     <li className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-card p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
       <Tile>{icon}</Tile>
       <p className="min-w-0 text-sm text-muted">
-        <span className="block font-serif text-3xl leading-none font-semibold text-ink lining-nums">{count}</span> {text}
+        <span className="block font-serif text-2xl leading-none font-semibold text-ink lining-nums">{count}</span> {text}
       </p>
     </li>
   );
 }
 
-function Tile({ children, color = "bg-sage-pale" }: { children: ReactNode; color?: string }) {
+function Tile({ children, color = "bg-soft" }: { children: ReactNode; color?: string }) {
   return <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}>{children}</span>;
 }
 

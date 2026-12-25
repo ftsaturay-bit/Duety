@@ -48,7 +48,7 @@ export function Countdown({ start, projectColor, task }: Props) {
     ? { card: "border-danger/20 bg-danger-pale", ring: "stroke-danger", text: "text-danger" }
     : untilStart < day
       ? { card: "border-gold/40 bg-gold-pale", ring: "stroke-gold", text: "text-gold-ink" }
-      : { card: "border-sage/20 bg-sage-pale", ring: "stroke-sage", text: "text-sage" };
+      : { card: "border-line bg-side", ring: "stroke-main", text: "text-ink" };
   const [amount, ...rest] = timeLeft(task.deadline, now).split(" ");
 
   return (
@@ -58,7 +58,7 @@ export function Countdown({ start, projectColor, task }: Props) {
     >
       <div className="relative size-28 shrink-0 sm:size-32">
         <svg viewBox="0 0 120 120" className="size-full -rotate-90" fill="none" strokeWidth="9" aria-hidden="true">
-          <circle cx="60" cy="60" r={radius} className="stroke-card" />
+          <circle cx="60" cy="60" r={radius} className="stroke-soft" />
           <circle
             cx="60"
             cy="60"
@@ -75,7 +75,7 @@ export function Countdown({ start, projectColor, task }: Props) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted">Next deadline</p>
-        <h2 className="font-serif text-3xl leading-tight font-medium break-words">
+        <h2 className="font-serif text-2xl leading-tight font-medium break-words">
           <Link href={`/projects/${task.project_id}`} className="hover:underline">
             {task.title}
           </Link>

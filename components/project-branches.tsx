@@ -15,7 +15,7 @@ type Props = { href: string; pathname: string; color?: string; onNavigate: () =>
 
 // The open project's pages, with a line in its color running to the current one.
 // The look is based on React Bits' BranchedMenu.
-export function ProjectBranches({ href, pathname, color = "text-sage", onNavigate }: Props) {
+export function ProjectBranches({ href, pathname, color = "text-main", onNavigate }: Props) {
   return (
     <div className="relative transition-opacity duration-150 starting:opacity-0">
       <svg
@@ -28,7 +28,7 @@ export function ProjectBranches({ href, pathname, color = "text-sage", onNavigat
         aria-hidden="true"
       >
         {projectTabs.map(({ path }, i) => (
-          <path key={path} d={`M ${trunk} 0 ${branch(i)}`} className="stroke-[#c3cfbf]" />
+          <path key={path} d={`M ${trunk} 0 ${branch(i)}`} className="stroke-ink/25" />
         ))}
         {projectTabs.map(({ path }, i) => (
           <path
@@ -54,7 +54,7 @@ export function ProjectBranches({ href, pathname, color = "text-sage", onNavigat
                 onClick={onNavigate}
                 aria-current={current ? "page" : undefined}
                 className={`flex h-9 items-center rounded-xl px-3 text-sm transition-colors duration-150 ${
-                  current ? "bg-sage-pale font-semibold" : "text-muted hover:bg-canvas hover:text-ink"
+                  current ? "bg-soft font-semibold" : "text-muted hover:bg-soft hover:text-ink"
                 }`}
               >
                 {text}

@@ -2,45 +2,73 @@
 
 /* Duety tokens. Source of truth: vault/Reference/Design.md */
 @theme {
-  --color-canvas: #f5f7f3;
-  --color-card: #ffffff;
-  --color-ink: #2b332b;
-  --color-muted: #5f6b60;
-  --color-line: #e3e8e0;
-  --color-sage: #54734f;
-  --color-sage-pale: #e4ece1;
+  /* light-dark(in light mode, in dark mode) */
+  --color-canvas: light-dark(#ffffff, #191919);
+  --color-card: light-dark(#ffffff, #191919);
+  --color-side: light-dark(#f7f7f5, #202020);
+  --color-soft: light-dark(#e9e8e5, #323232);
+  --color-dot: light-dark(#dcdbd7, #363636);
+  --color-ink: light-dark(#2f2e2b, #e9e8e5);
+  --color-muted: light-dark(#686762, #a8a6a0);
+  --color-line: light-dark(#e6e5e2, #373737);
+  --color-field: light-dark(#8a8883, #7d7b76);
+  --color-main: light-dark(#2f2e2b, #e9e8e5);
+  --color-on-main: light-dark(#ffffff, #191919);
+  --color-good: light-dark(#2f6b3d, #8fcf9f);
   --color-gold: #c9a25b;
-  --color-gold-ink: #7a5a1c;
-  --color-gold-pale: #fbf5e8;
-  --color-teal: #27796b;
-  --color-teal-pale: #ddf0ec;
-  --color-plum: #8a4f80;
-  --color-plum-pale: #f0e4ee;
-  --color-blue: #3f6a9c;
-  --color-blue-pale: #e1ebf5;
-  --color-cocoa: #80604d;
-  --color-cocoa-pale: #f0e8e2;
-  --color-danger: #b42318;
-  --color-danger-pale: #fbecea;
-  --radius-card: 24px;
-  --font-sans: var(--font-nunito-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --color-gold-ink: light-dark(#7a5a1c, #ecca85);
+  --color-gold-pale: light-dark(#fbf5e8, #352b17);
+  --color-teal: light-dark(#226e61, #9ad6c8);
+  --color-teal-pale: light-dark(#ddf0ec, #1d3a35);
+  --color-plum: light-dark(#8a4f80, #e2b6d8);
+  --color-plum-pale: light-dark(#f0e4ee, #3d2838);
+  --color-blue: light-dark(#3f6a9c, #a9c8ee);
+  --color-blue-pale: light-dark(#e1ebf5, #22344a);
+  --color-cocoa: light-dark(#80604d, #dcbfae);
+  --color-cocoa-pale: light-dark(#f0e8e2, #3d3029);
+  --color-danger: light-dark(#b42318, #f5a199);
+  --color-danger-pale: light-dark(#fbecea, #43211e);
+  --radius-card: 18px;
+  --radius-control: 14px;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-lora), ui-serif, Georgia, serif;
 }
 
+/* dark: classes match the same rule as the colors below. */
+@custom-variant dark {
+  html[data-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+}
+
+/* Follows the device until someone picks a mode with the switch. */
 html {
+  color-scheme: light dark;
+}
+
+html[data-theme="light"] {
   color-scheme: light;
 }
 
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
-  background: var(--color-canvas) radial-gradient(#dce4d8 1px, transparent 1px) 0 0 / 16px 16px;
+  background: var(--color-canvas) radial-gradient(var(--color-dot) 1px, transparent 1.2px) 0 0 / 18px 18px;
   color: var(--color-ink);
 }
 
-/* Dark ring for contrast, sage glow for the Duety look. */
+/* Strong ring for contrast, with a soft glow. */
 :focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 6px var(--color-sage-pale);
+  box-shadow: 0 0 0 6px var(--color-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
