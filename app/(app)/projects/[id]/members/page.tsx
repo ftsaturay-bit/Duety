@@ -40,7 +40,8 @@ async function Members({ id, userId, isLeader, members, project }: ProjectData) 
               </div>
               {isLeader && !member.left_at && (
                 <ActionForm
-                  key={member.job_title}
+                  resetKey={member.job_title}
+                  done="Job title saved."
                   action={setJobTitle}
                   button="Save"
                   pendingButton="Saving…"

@@ -41,7 +41,7 @@ function Details({ project }: ProjectData) {
 function SettingsForm({ id, project }: ProjectData) {
   return (
     <ActionForm
-      key={[
+      resetKey={[
         project.final_deadline,
         project.prof_email,
         project.approval_mode,
@@ -49,6 +49,7 @@ function SettingsForm({ id, project }: ProjectData) {
       ].join("|")}
       action={updateProjectSettings}
       button="Save settings"
+      done="Settings saved."
       pendingButton="Saving…"
       buttonClassName={buttonSmall}
       className="mt-6 space-y-5"

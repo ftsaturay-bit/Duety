@@ -1,7 +1,7 @@
 import { confirmPlan } from "@/app/actions";
 import { formatManila } from "@/lib/time";
 import { ActionForm } from "@/components/action-form";
-import { buttonSmall, hint, sectionHeading } from "@/components/ui";
+import { buttonPrimary, hint, sectionHeading } from "@/components/ui";
 
 type PlanProps = {
   projectId: string;
@@ -26,12 +26,12 @@ export function Plan({ projectId, confirmedAt, confirmed, needed, mine }: PlanPr
         Adding or removing a task, or changing its owner, hours or deadline, means everyone confirms again.
       </p>
       {!confirmedAt && !mine && (
-        <div className="mt-3">
+        <div className="mt-4 max-w-44">
           <ActionForm
             action={confirmPlan}
             button="Confirm plan"
             pendingButton="Confirming…"
-            buttonClassName={buttonSmall}
+            buttonClassName={buttonPrimary}
           >
             <input type="hidden" name="project_id" value={projectId} />
           </ActionForm>

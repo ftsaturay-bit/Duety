@@ -39,13 +39,6 @@ async function TasksTab({ id, userId, isLeader, members, project }: ProjectData)
 
   return (
     <>
-      <Tasks
-        projectId={id}
-        tasks={tasks}
-        people={active.map((m) => ({ id: m.user_id, name: names[m.user_id] }))}
-        names={names}
-        isLeader={isLeader}
-      />
       {tasks.length > 0 && (
         <Plan
           projectId={id}
@@ -55,6 +48,14 @@ async function TasksTab({ id, userId, isLeader, members, project }: ProjectData)
           mine={confirmations.some((c) => c.user_id === userId)}
         />
       )}
+      <Tasks
+        projectId={id}
+        tasks={tasks}
+        people={active.map((m) => ({ id: m.user_id, name: names[m.user_id] }))}
+        names={names}
+        isLeader={isLeader}
+        confirmations={confirmations.length}
+      />
     </>
   );
 }

@@ -41,9 +41,10 @@ type Props = {
   people: Person[]; // active members, who can own a task
   names: Record<string, string>; // everyone's name by user id
   isLeader: boolean;
+  confirmations: number; // how many people a change would ask to confirm again
 };
 
-export function Tasks({ projectId, tasks, people, names, isLeader }: Props) {
+export function Tasks({ projectId, tasks, people, names, isLeader, confirmations }: Props) {
   return (
     <section className="mt-8" aria-labelledby="tasks-heading">
       <h2 id="tasks-heading" className={sectionHeading}>
@@ -57,15 +58,23 @@ export function Tasks({ projectId, tasks, people, names, isLeader }: Props) {
       <ul className="mt-2 divide-y divide-line border-y border-line empty:hidden">
         {tasks.map((task) => (
           <li key={task.id}>
-            <TaskRow task={task} people={people} names={names} isLeader={isLeader} />
+            <TaskRow
+              task={task}
+              people={people}
+              names={names}
+              isLeader={isLeader}
+              confirmations={confirmations}
+            />
           </li>
         ))}
       </ul>
       {isLeader && (
         <details className="mt-3">
           <summary className={`${buttonText} cursor-pointer py-2`}>Add a task</summary>
+          {confirmations > 0 && <ConfirmAgain count={confirmations}>Adding a task</ConfirmAgain>}
           <ActionForm
-            key={tasks.length} // starts empty again once a task is added
+            resetKey={tasks.length} // starts empty again once a task is added
+            done="Task added."
             action={createTask}
             button="Add task"
             pendingButton="Adding…"
@@ -85,7 +94,13 @@ export function Tasks({ projectId, tasks, people, names, isLeader }: Props) {
   );
 }
 
-function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "tasks"> & { task: Task }) {
+function TaskRow({
+  task,
+  people,
+  names,
+  isLeader,
+  confirmations,
+}: Omit<Props, "projectId" | "tasks"> & { task: Task }) {
   const owner = task.current_owner ? (names[task.current_owner] ?? "Member") : "Open";
   const range = hoursRange(task.agreed_hours);
   const canChange = task.status !== "submitted" && task.status !== "approved";
@@ -125,6 +140,10 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
           </p>
         )}
 
+        {canChange && confirmations > 0 && (
+          <ConfirmAgain count={confirmations}>Changing the owner, hours or deadline</ConfirmAgain>
+        )}
+
         {task.status === "open" && (
           <ActionForm
             action={pickTask}
@@ -138,7 +157,8 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
 
         {canChange && (
           <ActionForm
-            key={task.agreed_hours}
+            resetKey={task.agreed_hours}
+            done="Hours saved."
             action={setTaskHours}
             button="Save hours"
             pendingButton="Saving…"
@@ -164,7 +184,8 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
         {canChange && isLeader && (
           <>
             <ActionForm
-              key={task.current_owner}
+              resetKey={task.current_owner}
+              done="Owner saved."
               action={assignTask}
               button="Save owner"
               pendingButton="Saving…"
@@ -181,9 +202,10 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
             <details>
               <summary className={`${buttonText} cursor-pointer py-2`}>Edit task</summary>
               <ActionForm
-                key={[task.title, task.size, task.difficulty, task.deadline].join("|")}
+                resetKey={[task.title, task.size, task.difficulty, task.deadline].join("|")}
                 action={updateTask}
                 button="Save task"
+                done="Task saved."
                 pendingButton="Saving…"
                 buttonClassName={buttonSmall}
                 className="mt-3 space-y-4"
@@ -199,7 +221,9 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
               button="Remove task"
               pendingButton="Removing…"
               buttonClassName={`${buttonText} py-2`}
-              confirm={`Remove "${task.title}"? You can't bring it back.`}
+              confirm={`Remove "${task.title}"? You can't bring it back.${
+                confirmations > 0 ? " The group will need to confirm the plan again." : ""
+              }`}
             >
               <input type="hidden" name="task_id" value={task.id} />
             </ActionForm>
@@ -207,6 +231,15 @@ function TaskRow({ task, people, names, isLeader }: Omit<Props, "projectId" | "t
         )}
       </div>
     </details>
+  );
+}
+
+function ConfirmAgain({ count, children }: { count: number; children: string }) {
+  return (
+    <p className="rounded-2xl border border-gold/40 bg-gold-pale px-4 py-3 text-sm text-gold-ink">
+      {count} {count === 1 ? "person has" : "people have"} confirmed the plan. {children} means the group
+      confirms again.
+    </p>
   );
 }
 
