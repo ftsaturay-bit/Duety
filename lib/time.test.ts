@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatManila, manilaToUtc, utcToManila } from "./time";
+import { formatManila, formatManilaShort, greeting, manilaToUtc, timeAgo, timeLeft, utcToManila } from "./time";
 
 describe("formatManila", () => {
   it("adds 8 hours to a UTC time", () => {
@@ -28,5 +28,49 @@ describe("utcToManila", () => {
   it("turns a stored time back into what was typed", () => {
     expect(utcToManila("2025-12-31T23:30:00+00:00")).toBe("2026-01-01T07:30");
     expect(utcToManila(manilaToUtc("2026-03-10T10:15")!)).toBe("2026-03-10T10:15");
+  });
+});
+
+describe("timeLeft", () => {
+  const now = Date.parse("2026-03-10T12:00:00Z");
+
+  it.each([
+    ["2026-03-10T14:00:00Z", "2h left"],
+    ["2026-03-10T14:15:30Z", "2h 15m left"],
+    ["2026-03-10T12:45:00Z", "45m left"],
+    ["2026-03-12T11:00:00Z", "47h left"],
+    ["2026-03-13T11:00:00Z", "2 days left"],
+    ["2026-03-10T12:00:30Z", "Due now"],
+    ["2026-03-10T11:00:00Z", "Due now"],
+  ])("counts down to %s", (deadline, text) => {
+    expect(timeLeft(deadline, now)).toBe(text);
+  });
+});
+
+describe("short dates", () => {
+  const now = Date.parse("2026-03-10T12:00:00Z"); // Tuesday, 8 PM in Manila
+
+  it.each([
+    ["2026-03-10T14:00:00Z", "today, 10:00 PM"],
+    ["2026-03-10T16:00:00Z", "tomorrow, 12:00 AM"],
+    ["2026-03-13T10:00:00Z", "Fri, 6:00 PM"],
+    ["2026-03-17T10:00:00Z", "Mar 17, 6:00 PM"],
+    ["2026-03-09T15:00:00Z", "yesterday, 11:00 PM"],
+    ["2026-03-06T10:00:00Z", "Mar 6, 6:00 PM"],
+  ])("writes %s", (value, text) => {
+    expect(formatManilaShort(value, now).replace(/\s/g, " ")).toBe(text);
+  });
+
+  it("says how long ago something happened", () => {
+    expect(timeAgo("2026-03-10T11:59:30Z", now)).toBe("Just now");
+    expect(timeAgo("2026-03-10T11:40:00Z", now)).toBe("20 min ago");
+    expect(timeAgo("2026-03-10T09:00:00Z", now)).toBe("3 hr ago");
+    expect(timeAgo("2026-03-08T09:00:00Z", now)).toBe("Mar 8");
+  });
+
+  it("greets by Philippine time", () => {
+    expect(greeting(Date.parse("2026-03-10T03:59:00Z"))).toBe("Good morning");
+    expect(greeting(Date.parse("2026-03-10T04:00:00Z"))).toBe("Good afternoon");
+    expect(greeting(Date.parse("2026-03-10T10:00:00Z"))).toBe("Good evening");
   });
 });
