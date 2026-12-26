@@ -1,11 +1,13 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { describeActivity, type Activity } from "@/lib/activity";
-import { personTint, projectTints, type Tint } from "@/lib/colors";
-import { buildDashboard } from "@/lib/dashboard";
+import { personTint, projectTints } from "@/lib/colors";
+import { buildDashboard, type Member } from "@/lib/dashboard";
+import { changeText, type PlanChange } from "@/lib/plan-changes";
 import { requireConfirmedProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { formatManilaShort, greeting, timeAgo } from "@/lib/time";
+import { greeting, timeAgo } from "@/lib/time";
+import { Avatar } from "@/components/avatar";
 import { CardSkeleton } from "@/components/card-skeleton";
 import { Clock, Countdown } from "@/components/clock";
 import {
@@ -15,14 +17,18 @@ import {
   TasksIcon,
   WaitingIcon,
 } from "@/components/icons";
+import { DueNote, ProjectRow } from "@/components/project-row";
+import { Tile } from "@/components/tile";
 import {
   buttonPrimary,
+  buttonText,
   cardWide,
   errorText,
   heading,
   hint,
   panel,
   panelShape,
+  scrollList,
   sectionHeading,
 } from "@/components/ui";
 
@@ -40,25 +46,34 @@ async function Today() {
   const profile = await requireConfirmedProfile("/");
   const supabase = await createClient();
   // The database returns only projects this person is an active member of.
-  const [{ data: projectRows }, { data: tasks }, { data: confirmations }, { data: activityRows }] =
-    await Promise.all([
-      supabase
-        .from("projects")
-        .select("id, name, created_at, plan_confirmed_at")
-        .order("final_deadline"),
-      supabase
-        .from("tasks")
-        .select("id, project_id, title, current_owner, agreed_hours, created_at, deadline, status")
-        .neq("status", "removed"),
-      supabase.from("plan_confirmations").select("project_id, user_id"),
-      supabase
-        .from("activity_log")
-        .select("id, action, occurred_at, actor_id, details, projects(name), profiles(name), tasks(title)")
-        .order("occurred_at", { ascending: false })
-        .limit(6),
-    ]);
+  const [
+    { data: projectRows },
+    { data: tasks },
+    { data: members },
+    { data: changes },
+    { data: activityRows },
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, created_at, plan_confirmed_at")
+      .order("final_deadline"),
+    supabase
+      .from("tasks")
+      .select("id, project_id, title, current_owner, agreed_hours, deadline, status")
+      .neq("status", "removed"),
+    supabase.from("members").select("project_id, user_id, role, profiles(name)"),
+    supabase
+      .from("plan_changes")
+      .select("project_id, user_id, task_id, title, field, old_value, new_value, refused, first_time")
+      .or(`user_id.eq.${profile.id},refused.is.true`),
+    supabase
+      .from("activity_log")
+      .select("id, action, occurred_at, actor_id, details, projects(name), profiles(name), tasks(title)")
+      .order("occurred_at", { ascending: false })
+      .limit(30),
+  ]);
 
-  if (!projectRows || !tasks || !confirmations || !activityRows) {
+  if (!projectRows || !tasks || !members || !changes || !activityRows) {
     return (
       <div className={cardWide}>
         <h1 className={heading}>Today</h1>
@@ -69,11 +84,12 @@ async function Today() {
     );
   }
 
-  const { now, next, upNext, projects, week, taskCount, dueThisWeek } = buildDashboard(
+  const { now, next, upNext, projects, refusals, week, taskCount, dueThisWeek } = buildDashboard(
     profile.id,
     projectRows,
     tasks,
-    confirmations,
+    members as unknown as Member[],
+    changes as PlanChange[],
   );
   const tints = projectTints(projectRows);
   const toConfirm = projects.filter((project) => project.needsMyConfirmation);
@@ -99,15 +115,15 @@ async function Today() {
         </section>
       ) : (
         <>
-          <ul className="mt-5 grid grid-cols-3 gap-2 sm:gap-4">
-            <Stat icon={<ProjectIcon />} count={projects.length} text={projects.length === 1 ? "project" : "projects"} />
-            <Stat icon={<TasksIcon />} count={taskCount} text={taskCount === 1 ? "task to do" : "tasks to do"} />
-            <Stat icon={<CalendarIcon />} count={dueThisWeek} text="due in 7 days" />
-          </ul>
-
           {/* Two columns on wide screens. On phones they become one list, in the order-* order. */}
-          <div className="mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          <div className="mt-5 flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
             <div className="contents lg:grid lg:gap-4">
+              <ul className="grid grid-cols-3 gap-2 sm:gap-4">
+                <Stat icon={<ProjectIcon />} count={projects.length} text={projects.length === 1 ? "project" : "projects"} />
+                <Stat icon={<TasksIcon />} count={taskCount} text={taskCount === 1 ? "task to do" : "tasks to do"} />
+                <Stat icon={<CalendarIcon />} count={dueThisWeek} text="due in 7 days" />
+              </ul>
+
               <section className={`${panel} order-1`} aria-label="Your next 7 days">
                 <ul className="-m-3 grid grid-cols-7">
                   {week.map((day, i) => (
@@ -141,39 +157,53 @@ async function Today() {
               )}
 
               {upNext.length > 0 && (
-                <Panel title="Up next" icon={<TasksIcon />} order="order-4">
-                  {upNext.map((task) => (
-                    <Row
+                <Panel title="Up next" icon={<TasksIcon />} order="order-4" seeAll="/my-tasks">
+                  {upNext.slice(0, 3).map((task) => (
+                    <ProjectRow
                       key={task.id}
                       href={`/projects/${task.project_id}`}
                       title={task.title}
                       note={task.project}
                       tint={tints.get(task.project_id)}
                     >
-                      <span className={task.overdue ? "text-danger" : ""}>
-                        {task.overdue && "Was due "}
-                        {formatManilaShort(task.deadline, now)}
-                      </span>
-                    </Row>
+                      <DueNote {...task} now={now} />
+                    </ProjectRow>
                   ))}
                 </Panel>
               )}
             </div>
 
             <div className="contents lg:grid lg:gap-4">
-              <Panel title="Waiting for you" icon={<WaitingIcon />} order="order-3" empty="Nothing is waiting for you.">
+              <Panel title="Waiting for you" icon={<WaitingIcon />} order="order-3" height="max-h-64" empty="Nothing is waiting for you.">
                 {[
                   ...toConfirm.map((project) => (
                     <li key={`confirm-${project.id}`} className="py-3 text-sm">
-                      <p className="font-semibold">Confirm the plan</p>
+                      <p className="font-semibold">Agree on the tasks</p>
                       <p className={`mb-3 break-words ${tints.get(project.id)?.text}`}>{project.name}</p>
                       <Link href={`/projects/${project.id}`} className={buttonPrimary}>
-                        Review plan
+                        Review tasks
+                      </Link>
+                    </li>
+                  )),
+                  ...refusals.map((refusal) => (
+                    <li key={`no-${refusal.user_id}-${refusal.task_id}-${refusal.field}`}>
+                      <Link
+                        href={`/projects/${refusal.project_id}`}
+                        className="flex items-center gap-3 py-3 text-sm hover:underline"
+                      >
+                        <Avatar id={refusal.user_id} name={refusal.who} isMe={false} />
+                        <span className="min-w-0 break-words">
+                          <span className="block font-semibold">{refusal.who} disagreed</span>
+                          <span className="block">
+                            {refusal.title}: {changeText(refusal.field, refusal)}
+                          </span>
+                          <span className={`block ${tints.get(refusal.project_id)?.text}`}>{refusal.project}</span>
+                        </span>
                       </Link>
                     </li>
                   )),
                   ...withOpenTasks.map((project) => (
-                    <Row
+                    <ProjectRow
                       key={`open-${project.id}`}
                       href={`/projects/${project.id}`}
                       title={`${project.openCount} open ${project.openCount === 1 ? "task" : "tasks"} to pick`}
@@ -188,6 +218,7 @@ async function Today() {
                 title="Recent activity"
                 icon={<ActivityIcon />}
                 order="order-5"
+                height="max-h-80"
                 empty="What your group does will show here."
               >
                 {activity.map((row) => {
@@ -228,7 +259,7 @@ const weekday = new Intl.DateTimeFormat("en-PH", { weekday: "short", timeZone: "
 
 function Stat({ icon, count, text }: { icon: ReactNode; count: number; text: string }) {
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-card p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+    <li className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-card p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4 lg:flex-col lg:items-start xl:flex-row xl:items-center">
       <Tile>{icon}</Tile>
       <p className="min-w-0 text-sm text-muted">
         <span className="block font-serif text-2xl leading-none font-semibold text-ink lining-nums">{count}</span> {text}
@@ -237,51 +268,39 @@ function Stat({ icon, count, text }: { icon: ReactNode; count: number; text: str
   );
 }
 
-function Tile({ children, color = "bg-soft" }: { children: ReactNode; color?: string }) {
-  return <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}>{children}</span>;
-}
-
 type PanelProps = {
   title: string;
   icon: ReactNode;
   order: string;
+  height?: string; // a max height: longer lists scroll inside the panel
   empty?: string;
+  seeAll?: string; // the page with the whole list
   children: ReactNode[];
 };
 
-function Panel({ title, icon, order, empty, children }: PanelProps) {
+function Panel({ title, icon, order, height, empty, seeAll, children }: PanelProps) {
   return (
     <section className={`${panel} ${order}`} aria-label={title}>
       <div className="flex items-center gap-3">
         <Tile>{icon}</Tile>
         <h2 className={sectionHeading}>{title}</h2>
+        {seeAll && (
+          <Link href={seeAll} className={`${buttonText} ml-auto`}>
+            See all
+          </Link>
+        )}
       </div>
       {children.length === 0 ? (
         <p className={`${hint} mt-3`}>{empty}</p>
       ) : (
-        <ul className="mt-2 -mb-3 divide-y divide-line">{children}</ul>
+        <ul
+          className={`mt-2 -mb-3 ${height ? `${scrollList} ${height}` : "divide-y divide-line"}`}
+          aria-label={title}
+          tabIndex={height ? 0 : undefined} // so the keyboard can scroll it
+        >
+          {children}
+        </ul>
       )}
     </section>
-  );
-}
-
-type RowProps = { href: string; title: string; note: string; tint?: Tint; children?: ReactNode };
-
-function Row({ href, title, note, tint, children }: RowProps) {
-  return (
-    <li>
-      <Link href={href} className="flex items-center gap-3 py-3 text-sm hover:underline">
-        <Tile color={tint?.tile}>
-          <ProjectIcon className={tint?.text} />
-        </Tile>
-        <span className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center xl:justify-between xl:gap-4">
-          <span className="min-w-0">
-            <span className="block font-semibold break-words">{title}</span>
-            <span className="block break-words text-muted">{note}</span>
-          </span>
-          {children && <span className="shrink-0 text-muted">{children}</span>}
-        </span>
-      </Link>
-    </li>
   );
 }

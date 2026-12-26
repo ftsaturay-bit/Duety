@@ -85,7 +85,8 @@ async function Shell({ params, tab, children }: Props) {
   const isLeader = members.some((m) => m.user_id === profile.id && m.role === "leader");
 
   return (
-    <div className={cardWide}>
+    // Each tab is made of its own panels.
+    <div className="mx-auto max-w-5xl">
       <h1 className={`${heading} break-words`}>{project.name}</h1>
       <p className={`${hint} mt-1`}>Due {formatManila(project.final_deadline)}</p>
       {/* Wider screens show these in the sidebar instead. */}

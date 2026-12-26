@@ -40,10 +40,10 @@ describe("describeActivity", () => {
       .join("\n");
     const actions = new Set(
       sql.match(
-        /'(project|invite|member|job_title|task|plan)_(created|opened|accepted|rejoined|left|changed|updated|hours_changed|assigned|picked|removed|released|confirmed|confirmed_plan|reopened|settings_changed)'/g,
+        /'(project|invite|member|job_title|task|plan)_(created|opened|accepted|rejoined|left|changed|updated|hours_changed|assigned|picked|removed|restored|released|confirmed|confirmed_plan|reopened|settings_changed)'/g,
       ),
     );
-    expect(actions.size).toBe(17);
+    expect(actions.size).toBe(18);
     for (const action of actions) {
       expect(describeActivity(row({ action: action.slice(1, -1) }), "me"), action).not.toBeNull();
     }

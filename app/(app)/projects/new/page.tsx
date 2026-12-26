@@ -24,7 +24,7 @@ async function NewProjectCard() {
         New project
       </h1>
       <ProjectForm />
-      <Link href="/" className={`${buttonText} mt-6 inline-block`}>
+      <Link href="/" className={`${buttonText} mt-3 -mb-3`}>
         Cancel
       </Link>
     </section>

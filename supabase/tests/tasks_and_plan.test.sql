@@ -247,8 +247,8 @@ select is((select plan_confirmed_at is not null from public.projects where id = 
 select public.set_task_hours(current_setting('t.poster')::uuid, 8);
 select is((select concat_ws('|', estimated_hours, agreed_hours) from public.tasks where id = current_setting('t.poster')::uuid),
   '3.75|8', 'any member can set the agreed hours, up to 8');
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'changing the agreed hours reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|b2', 'changing the agreed hours reopens the plan and only the editor still agrees');
 select is((select count(*)::int from public.activity_log where action = 'task_hours_changed' and details = '{"from": 3.75, "to": 8}'),
   1, 'the hours change is logged');
 select is((select count(*)::int from public.activity_log where action = 'plan_reopened' and task_id = current_setting('t.poster')::uuid),
@@ -269,8 +269,8 @@ select set_config('request.jwt.claims',
 select public.update_task(current_setting('t.poster')::uuid, 'Big poster', 'S', 'hard', 1.25, (select deadline from public.tasks where id = current_setting('t.poster')::uuid));
 select is((select concat_ws('|', size, estimated_hours, agreed_hours) from public.tasks where id = current_setting('t.poster')::uuid),
   'S|1.25|1.25', 'a new size resets the agreed hours to the new estimate');
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'changing the size reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'changing the size reopens the plan and only the editor still agrees');
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.confirm_plan(current_setting('t.project')::uuid);
@@ -280,8 +280,8 @@ select public.confirm_plan(current_setting('t.project')::uuid);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.update_task(current_setting('t.poster')::uuid, 'Big poster', 'S', 'hard', 1.25, now() + interval '12 days');
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'changing the deadline reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'changing the deadline reopens the plan and only the editor still agrees');
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.confirm_plan(current_setting('t.project')::uuid);
@@ -291,8 +291,8 @@ select public.confirm_plan(current_setting('t.project')::uuid);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.assign_task(current_setting('t.poster')::uuid, '00000000-0000-0000-0000-0000000000c3');
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'assigning reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'assigning reopens the plan and only the editor still agrees');
 select is((select concat_ws('|', status, right(first_owner::text, 2), right(current_owner::text, 2)) from public.tasks where id = current_setting('t.poster')::uuid),
   'assigned|c3|c3', 'the first person assigned becomes the first owner');
 select set_config('request.jwt.claims',
@@ -304,8 +304,8 @@ select public.confirm_plan(current_setting('t.project')::uuid);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.assign_task(current_setting('t.poster')::uuid, null);
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'clearing the owner reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'clearing the owner reopens the plan and only the editor still agrees');
 select is((select concat_ws('|', status, right(first_owner::text, 2), current_owner::text) from public.tasks where id = current_setting('t.poster')::uuid),
   'open|c3', 'a cleared task is open and keeps its first owner');
 select set_config('request.jwt.claims',
@@ -334,8 +334,8 @@ select public.confirm_plan(current_setting('t.project')::uuid);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select set_config('t.extra', public.create_task(current_setting('t.project')::uuid, 'Extra', 'S', 'easy', 0.75, now() + interval '10 days', '00000000-0000-0000-0000-0000000000c3')::text, true);
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'adding a task reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'adding a task reopens the plan and only the editor still agrees');
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.confirm_plan(current_setting('t.project')::uuid);
@@ -345,8 +345,8 @@ select public.confirm_plan(current_setting('t.project')::uuid);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select public.remove_task(current_setting('t.extra')::uuid);
-select is((select (plan_confirmed_at is null) and not exists (select 1 from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
-  true, 'removing a task reopens the plan');
+select is((select (plan_confirmed_at is null) || '|' || (select string_agg(right(user_id::text, 2), ',') from public.plan_confirmations) from public.projects where id = current_setting('t.project')::uuid),
+  'true|a1', 'removing a task reopens the plan and only the editor still agrees');
 select is((select concat_ws('|', status, right(first_owner::text, 2), current_owner::text) from public.tasks where id = current_setting('t.extra')::uuid),
   'removed|c3', 'a removed task is kept without a current owner');
 select is((select count(*)::int from public.activity_log where action = 'task_removed' and task_id = current_setting('t.extra')::uuid and right(details ->> 'owner', 2) = 'c3'),

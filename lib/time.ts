@@ -42,14 +42,15 @@ export function formatManilaClock(time: number): string {
   return manilaClock.format(time);
 }
 
-// "3 days left", "2h 15m left" or "Due now".
-export function timeLeft(deadline: string, now: number): string {
-  const minutes = Math.floor((Date.parse(deadline) - now) / 60_000);
-  if (minutes < 1) return "Due now";
-  if (minutes < 60) return `${minutes}m left`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return minutes % 60 ? `${hours}h ${minutes % 60}m left` : `${hours}h left`;
-  return `${Math.floor(hours / 24)} days left`;
+// The time until a deadline, split up for the countdown. All zeros once it has passed.
+export function timeLeft(deadline: string, now: number) {
+  const seconds = Math.max(0, Math.floor((Date.parse(deadline) - now) / 1000));
+  return {
+    days: Math.floor(seconds / 86_400),
+    hours: Math.floor(seconds / 3600) % 24,
+    minutes: Math.floor(seconds / 60) % 60,
+    seconds: seconds % 60,
+  };
 }
 
 export function greeting(now: number): string {
@@ -62,6 +63,11 @@ const manilaShort = (options: Intl.DateTimeFormatOptions) =>
 const clockTime = manilaShort({ hour: "numeric", minute: "2-digit" });
 const weekday = manilaShort({ weekday: "short" });
 const monthDay = manilaShort({ month: "short", day: "numeric" });
+
+// Just the time, e.g. "8:00 PM".
+export function formatManilaTime(value: string): string {
+  return clockTime.format(Date.parse(value));
+}
 
 // A shorter date for lists: "today, 9:05 PM", "Fri, 6:00 PM" or "Jan 2, 7:00 PM".
 export function formatManilaShort(value: string, now: number): string {

@@ -49,6 +49,7 @@
 /* Follows the device until someone picks a mode with the switch. */
 html {
   color-scheme: light dark;
+  scrollbar-gutter: stable; /* so the page does not shift when its scrollbar appears */
 }
 
 html[data-theme="light"] {
