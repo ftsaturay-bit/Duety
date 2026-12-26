@@ -2,18 +2,16 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireConfirmedProfile } from "@/lib/profile";
 import { CardSkeleton } from "@/components/card-skeleton";
-import { buttonText, card, heading, page } from "@/components/ui";
+import { buttonText, card, heading } from "@/components/ui";
 import { ProjectForm } from "./project-form";
 
 export const metadata = { title: "New project · Duety" };
 
 export default function NewProjectPage() {
   return (
-    <main className={page}>
-      <Suspense fallback={<CardSkeleton />}>
-        <NewProjectCard />
-      </Suspense>
-    </main>
+    <Suspense fallback={<CardSkeleton />}>
+      <NewProjectCard />
+    </Suspense>
   );
 }
 

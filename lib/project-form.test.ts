@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseProjectForm } from "./project-form";
+import { parseProjectForm, parseSettingsForm } from "./project-form";
 
 function parse(changes: Record<string, string> = {}) {
   const form = new FormData();
@@ -62,5 +62,23 @@ describe("parseProjectForm", () => {
       ok: false,
       errors: ["name_invalid", "deadline_invalid", "prof_email_invalid", "approval_invalid"],
     });
+  });
+
+  it("lets the settings form keep a deadline that has passed, but not a broken one", () => {
+    const form = new FormData();
+    form.set("final_deadline", "2026-03-01T10:00");
+    form.set("prof_email", "prof@example.test");
+    form.set("approval_mode", "leader");
+    expect(parseSettingsForm(form)).toEqual({
+      ok: true,
+      args: {
+        p_final_deadline: "2026-03-01T02:00:00.000Z",
+        p_prof_email: "prof@example.test",
+        p_approval_mode: "leader",
+        p_approval_count: null,
+      },
+    });
+    form.set("final_deadline", "soon");
+    expect(parseSettingsForm(form)).toEqual({ ok: false, errors: ["deadline_invalid"] });
   });
 });
