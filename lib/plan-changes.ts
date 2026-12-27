@@ -100,6 +100,13 @@ export function withoutTasks(yes: PlanChange[], answered: PlanChange[]): PlanCha
   return yes.filter((row) => !tasks.has(row.task_id));
 }
 
+// Leaves out a yes to a version that has changed since. The database takes one
+// answer per change, so an old and a new yes together would be refused.
+export function stillAsked(yes: PlanChange[], mine: PlanChange[]): PlanChange[] {
+  const asked = new Set(mine.map(keyOf));
+  return yes.filter((row) => asked.has(keyOf(row)));
+}
+
 // How many other people get asked when something changes: everyone who ever
 // agreed, also when they still have an earlier change to answer.
 export function countAgreedBefore(rows: PlanChange[], confirmed: string[], userId: string): number {

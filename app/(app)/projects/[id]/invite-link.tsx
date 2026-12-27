@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { LinkIcon } from "@/components/icons";
 import { Tile } from "@/components/tile";
 import { buttonSecondary, hint, input, panel, sectionHeading } from "@/components/ui";
 
 export function InviteLink({ url }: { url: string }) {
   const [status, setStatus] = useState("");
+  // Next.js keeps this page hidden after you leave it, so forget an old message.
+  useLayoutEffect(() => () => setStatus(""), []);
 
   async function copy() {
     try {

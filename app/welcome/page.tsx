@@ -36,6 +36,7 @@ async function WelcomeCard({ searchParams }: Pick<PageProps<"/welcome">, "search
       <p className={`${hint} mt-2`}>Duety is for people aged 13 and older.</p>
 
       <ActionForm
+        key={profile.id} // the next person on this device starts with an empty form
         action={finishWelcome}
         button="Continue"
         pendingButton="Saving…"

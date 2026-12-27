@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, startTransition, useActionState, useState, type ReactNode } from "react";
+import { Fragment, startTransition, useActionState, useLayoutEffect, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { useNotice } from "@/components/notice";
 import { errorText, savedText } from "@/components/ui";
@@ -45,6 +45,9 @@ export function ActionForm({
   const [error, formAction, pending] = useActionState(actAndSay, "");
   const [sent, setSent] = useState(false);
   const worked = sent && !pending && !error;
+  // Next.js keeps the page hidden after you leave it, so an old message is
+  // dropped then instead of showing again later.
+  useLayoutEffect(() => () => setSent(false), []);
 
   return (
     <div>
@@ -72,7 +75,7 @@ export function ActionForm({
           {worked && done}
         </p>
       )}
-      {error && (
+      {sent && error && (
         <p role="alert" className={`${errorText} mt-2`}>
           {error}
         </p>

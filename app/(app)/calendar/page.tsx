@@ -4,6 +4,7 @@ import { requireConfirmedProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatManilaTime, utcToManila } from "@/lib/time";
 import { CardSkeleton } from "@/components/card-skeleton";
+import { Fresh } from "@/components/fresh";
 import { cardWide, errorText, heading } from "@/components/ui";
 import { Month, type Entry } from "./month";
 
@@ -79,7 +80,9 @@ async function Calendar() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className={heading}>Calendar</h1>
-      <Month entries={entries} today={utcToManila(now.toISOString()).slice(0, 10)} />
+      <Fresh>
+        <Month entries={entries} today={utcToManila(now.toISOString()).slice(0, 10)} />
+      </Fresh>
     </div>
   );
 }

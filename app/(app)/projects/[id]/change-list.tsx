@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { answerPlanChanges, restoreTask } from "@/app/actions";
-import { keyOf, toAnswers, waitingRows, withoutTasks, type PlanChange } from "@/lib/plan-changes";
+import { keyOf, stillAsked, toAnswers, waitingRows, withoutTasks, type PlanChange } from "@/lib/plan-changes";
 import { ActionForm } from "@/components/action-form";
 import { Heads, headsRow } from "@/components/heads";
 import {
@@ -80,7 +80,8 @@ export function ChangeList({ projectId, userId, isFirstTime, changes }: Props) {
       startSaving(async () => {
         const message = await send(projectId, rows, agree);
         startSaving(() => {
-          setError(message);
+          // A saved yes leaves the error of an earlier no on screen.
+          setError((old) => message || (agree ? old : ""));
           if (agree) setYes([]);
           else setSaidNo(!message);
         });
@@ -148,7 +149,7 @@ export function ChangeList({ projectId, userId, isFirstTime, changes }: Props) {
     keepFocus();
     setError("");
     setSaidNo(false);
-    setYes(rows);
+    setYes(stillAsked(rows, changes.flatMap((change) => change.mine)));
   }
 
   function sayNo(rows: PlanChange[]) {
@@ -217,11 +218,9 @@ export function ChangeList({ projectId, userId, isFirstTime, changes }: Props) {
           >
             Agree to all
           </button>
-          {left.some((row) => !row.refused) && (
-            <button type="button" className={buttonSecondary} disabled={saving} onClick={() => sayNo(left)}>
-              Disagree with all
-            </button>
-          )}
+          <button type="button" className={buttonSecondary} disabled={saving} onClick={() => sayNo(left)}>
+            Disagree with all
+          </button>
         </div>
       )}
       {error && (

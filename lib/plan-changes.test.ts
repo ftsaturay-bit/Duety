@@ -4,6 +4,7 @@ import {
   countAgreedBefore,
   describeChange,
   groupByTask,
+  stillAsked,
   toAnswers,
   waitingRows,
   withoutTasks,
@@ -111,6 +112,13 @@ it("waitingRows leaves out tasks that were already answered", () => {
 it("withoutTasks drops a waiting yes once the task gets another answer", () => {
   const [poster, report] = [change({ task_id: "1", field: "hours" }), change({ task_id: "2" })];
   expect(withoutTasks([poster, report], [change({ task_id: "1" })])).toEqual([report]);
+});
+
+it("stillAsked drops a yes to a version that has changed since", () => {
+  const old = change({ field: "hours", new_value: "4" });
+  const now = { ...old, new_value: "5" };
+  const other = change({ task_id: "2" });
+  expect(stillAsked([old, now, other], [now, other])).toEqual([now, other]);
 });
 
 it("countAgreedBefore counts others who ever agreed, once each", () => {
