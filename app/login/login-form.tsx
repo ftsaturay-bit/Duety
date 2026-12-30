@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -14,6 +14,9 @@ import {
   input,
   label,
 } from "@/components/ui";
+import { CodeInput, codeLength } from "./code-input";
+
+const resendWait = 60; // seconds; Supabase refuses a new email to the same address sooner
 
 type Props = { next: string; linkFailed: boolean };
 
@@ -22,7 +25,12 @@ export function LoginForm({ next, linkFailed }: Props) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "google" | "sending" | "checking">("");
+  const [resent, setResent] = useState(false);
+  const [wrongCode, setWrongCode] = useState(false);
+  const [canResendAt, setCanResendAt] = useState(0);
+  const [waitLeft, setWaitLeft] = useState(0);
+  const codeBox = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(
     linkFailed ? "That sign-in link didn't work. Please try again." : "",
   );
@@ -34,18 +42,33 @@ export function LoginForm({ next, linkFailed }: Props) {
       setEmail("");
       setCode("");
       setSent(false);
-      setBusy(false);
+      setBusy("");
+      setResent(false);
+      setWrongCode(false);
+      setCanResendAt(0);
+      setWaitLeft(0);
       setError("");
     },
     [],
   );
+
+  // Counts by the clock, so it's still right after the person was away reading the email.
+  useEffect(() => {
+    if (!canResendAt) return;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((canResendAt - Date.now()) / 1000));
+      setWaitLeft(left);
+      if (left === 0) clearInterval(timer);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [canResendAt]);
 
   function callbackUrl() {
     return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   }
 
   async function signInWithGoogle() {
-    setBusy(true);
+    setBusy("google");
     setError("");
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
@@ -53,19 +76,20 @@ export function LoginForm({ next, linkFailed }: Props) {
     });
     if (error) {
       setError("Google sign-in isn't available right now. Please try email instead.");
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  async function sendEmail(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
+  async function sendEmail() {
+    setBusy("sending");
     setError("");
+    setResent(false);
+    setWrongCode(false);
     const { error } = await createClient().auth.signInWithOtp({
       email: email.trim(),
       options: { emailRedirectTo: callbackUrl() },
     });
-    setBusy(false);
+    setBusy("");
     if (error) {
       setError(
         error.status === 429
@@ -74,25 +98,45 @@ export function LoginForm({ next, linkFailed }: Props) {
       );
       return;
     }
+    setCode("");
+    setResent(sent);
     setSent(true);
+    setWaitLeft(resendWait);
+    setCanResendAt(Date.now() + resendWait * 1000);
+    codeBox.current?.focus();
   }
 
-  async function verifyCode(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
+  async function verifyCode(token: string) {
+    if (busy) return;
+    setBusy("checking");
     setError("");
+    setResent(false);
     const { error } = await createClient().auth.verifyOtp({
       email: email.trim(),
-      token: code.trim(),
+      token,
       type: "email",
     });
     if (error) {
-      setError("That code didn't work. Check it, or request a new email.");
-      setBusy(false);
+      setBusy("");
+      codeBox.current?.focus();
+      if (error.name === "AuthRetryableFetchError") {
+        setError("We couldn't reach Duety. Check your internet and try again.");
+        return;
+      }
+      setCode("");
+      setWrongCode(true);
+      setError("That code didn't work. Try again, or send a new code.");
       return;
     }
     router.replace(next);
     router.refresh();
+  }
+
+  // The last digit signs in by itself.
+  function typeCode(value: string) {
+    setCode(value);
+    setWrongCode(false);
+    if (value.length === codeLength && value !== code) verifyCode(value);
   }
 
   if (sent) {
@@ -102,29 +146,33 @@ export function LoginForm({ next, linkFailed }: Props) {
           Check your email
         </h1>
         <p className={`${hint} mt-2`}>
-          We sent a sign-in email to <span className="font-medium text-ink">{email.trim()}</span>.
-          Open the link on this device, or enter the code from the email.
+          We sent a code to{" "}
+          <span className="font-medium break-words text-ink">{email.trim()}</span>. Enter it here, or
+          open the link in the email in this browser.
         </p>
 
-        <form onSubmit={verifyCode} className="mt-6 space-y-3">
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            verifyCode(code);
+          }}
+          className="mt-6 space-y-4"
+        >
           <div>
             <label htmlFor="code" className={label}>
               Code
             </label>
-            <input
+            <CodeInput
               id="code"
-              className={`${input} tracking-[0.3em]`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6,10}"
-              maxLength={10}
-              required
+              ref={codeBox}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              onChange={typeCode}
+              readOnly={busy !== ""}
+              invalid={wrongCode}
             />
           </div>
-          <button type="submit" className={buttonPrimary} disabled={busy}>
-            {busy ? "Checking…" : "Sign in"}
+          <button type="submit" className={buttonPrimary} disabled={busy !== ""}>
+            {busy === "checking" ? "Checking…" : "Sign in"}
           </button>
         </form>
 
@@ -134,17 +182,37 @@ export function LoginForm({ next, linkFailed }: Props) {
           </p>
         )}
 
-        <button
-          type="button"
-          className={`${buttonText} mt-3 -mb-3`}
-          onClick={() => {
-            setSent(false);
-            setCode("");
-            setError("");
-          }}
-        >
-          Use a different email
-        </button>
+        <p role="status" className={resent ? `${hint} mt-4` : undefined}>
+          {resent && "We sent a new code. The old one no longer works."}
+        </p>
+
+        <div className="mt-3 -mb-3 flex flex-wrap justify-between gap-x-4">
+          <button
+            type="button"
+            className={`${buttonText} tabular-nums disabled:cursor-not-allowed disabled:no-underline disabled:hover:text-muted`}
+            disabled={busy !== "" || waitLeft > 0}
+            onClick={sendEmail}
+          >
+            {busy === "sending"
+              ? "Sending…"
+              : waitLeft > 0
+                ? `Send a new code in ${waitLeft}s`
+                : "Send a new code"}
+          </button>
+          <button
+            type="button"
+            className={buttonText}
+            onClick={() => {
+              setSent(false);
+              setCode("");
+              setError("");
+              setResent(false);
+              setWrongCode(false);
+            }}
+          >
+            Use a different email
+          </button>
+        </div>
       </section>
     );
   }
@@ -154,13 +222,15 @@ export function LoginForm({ next, linkFailed }: Props) {
       <h1 id="login-heading" className={heading}>
         Duety
       </h1>
-      <p className={`${hint} mt-1`}>Sign in to continue.</p>
+      <p className={`${hint} mt-1`}>
+        {next.startsWith("/join/") ? "Sign in to join your group." : "Sign in to continue."}
+      </p>
 
       <button
         type="button"
         className={`${buttonSecondary} mt-6`}
         onClick={signInWithGoogle}
-        disabled={busy}
+        disabled={busy !== ""}
       >
         <GoogleMark />
         Continue with Google
@@ -172,7 +242,13 @@ export function LoginForm({ next, linkFailed }: Props) {
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <form onSubmit={sendEmail} className="space-y-3">
+      <form
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          sendEmail();
+        }}
+        className="space-y-3"
+      >
         <div>
           <label htmlFor="email" className={label}>
             Email
@@ -188,8 +264,8 @@ export function LoginForm({ next, linkFailed }: Props) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <button type="submit" className={buttonPrimary} disabled={busy}>
-          {busy ? "Sending…" : "Email me a sign-in link"}
+        <button type="submit" className={buttonPrimary} disabled={busy !== ""}>
+          {busy === "sending" ? "Sending…" : "Email me a code"}
         </button>
       </form>
 

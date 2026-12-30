@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { acceptInvite } from "@/app/actions";
@@ -7,7 +7,10 @@ import { requireConfirmedProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatManila } from "@/lib/time";
 import { ActionForm } from "@/components/action-form";
+import { Avatar } from "@/components/avatar";
 import { CardSkeleton } from "@/components/card-skeleton";
+import { ActivityIcon, CalendarIcon, MailIcon, TasksIcon } from "@/components/icons";
+import { Tile } from "@/components/tile";
 import { buttonPrimary, buttonText, card, heading, hint, page } from "@/components/ui";
 
 export const metadata = { title: "Join a project · Duety" };
@@ -61,33 +64,40 @@ async function JoinCard({ params }: Pick<PageProps<"/join/[token]">, "params">) 
 
   return (
     <section className={card} aria-labelledby="join-heading">
-      <h1 id="join-heading" className={`${heading} break-words`}>
+      <div className="flex items-center gap-3">
+        {/* The invite doesn't include the leader's id, so their name picks the color. */}
+        <Avatar id={invite.leader_name} name={invite.leader_name} isMe={false} />
+        <p className="min-w-0 text-sm break-words">
+          <span className="font-semibold">{invite.leader_name}</span> invited you
+        </p>
+      </div>
+      <h1 id="join-heading" className={`${heading} mt-3 break-words`}>
         Join {invite.project_name}
       </h1>
-      <p className={`${hint} mt-2`}>
-        {invite.leader_name} invited you. Read the rules before you accept.
-      </p>
 
-      <dl className="mt-6 space-y-3 text-sm">
+      <div className="mt-5 flex items-center gap-3 rounded-control bg-teal-pale p-4 text-sm">
+        <CalendarIcon className="text-teal" />
         <div>
-          <dt className="text-muted">Final deadline (Philippine time)</dt>
-          <dd>{formatManila(invite.final_deadline)}</dd>
+          <p className="text-xs text-teal">Final deadline</p>
+          <p className="font-semibold">{formatManila(invite.final_deadline)}</p>
+          <p className="text-xs text-teal">Philippine time</p>
         </div>
-        <div>
-          <dt className="text-muted">Prof&apos;s email</dt>
-          <dd className="break-all">{invite.prof_email}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Approval rule</dt>
-          <dd>{approvalRule(invite.approval_mode, invite.approval_count)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Activity record</dt>
-          <dd>Duety records what members do in the project. Nobody can edit or delete the record.</dd>
-        </div>
-      </dl>
+      </div>
 
-      <div className="mt-6">
+      <h2 className="mt-5 text-sm font-semibold">Read the rules before you accept</h2>
+      <ul className="mt-1 divide-y divide-line text-sm">
+        <Rule icon={<TasksIcon />} title="Approval rule">
+          {approvalRule(invite.approval_mode, invite.approval_count)}
+        </Rule>
+        <Rule icon={<ActivityIcon />} title="Activity record">
+          Duety records what members do in the project. Nobody can edit or delete the record.
+        </Rule>
+        <Rule icon={<MailIcon />} title="Prof&apos;s email">
+          <span className="break-all">{invite.prof_email}</span>
+        </Rule>
+      </ul>
+
+      <div className="mt-3">
         <ActionForm
           action={acceptInvite}
           button="Accept and join"
@@ -97,9 +107,21 @@ async function JoinCard({ params }: Pick<PageProps<"/join/[token]">, "params">) 
           <input type="hidden" name="token" value={token} />
         </ActionForm>
       </div>
-      <Link href="/" className={`${buttonText} mt-3 -mb-3`}>
+      <Link href="/" className={`${buttonText} mt-3 -mb-3 w-full justify-center`}>
         Not now
       </Link>
     </section>
+  );
+}
+
+function Rule({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3 py-3">
+      <Tile>{icon}</Tile>
+      <div className="min-w-0">
+        <p className="font-semibold">{title}</p>
+        <p className="text-muted">{children}</p>
+      </div>
+    </li>
   );
 }
