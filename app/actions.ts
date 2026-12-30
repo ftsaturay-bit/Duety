@@ -9,7 +9,8 @@ import { parseHours, parseTaskForm } from "@/lib/task-form";
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // "local" ends only this browser's session. The default signs out every device.
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }
 
