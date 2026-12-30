@@ -53,6 +53,15 @@ export function describeActivity(row: Activity, userId: string): string | null {
       return "The group agreed on the tasks";
     case "plan_reopened":
       return "The group needs to agree on the tasks again";
+    case "work_submitted":
+      return `${who} submitted ${task}`;
+    // Only a leader who decides alone is named. Votes are secret.
+    case "work_approved":
+      return row.actor_id ? `${who} approved ${task}` : `${task} was approved`;
+    case "work_changes_requested":
+      return row.actor_id ? `${who} asked for changes to ${task}` : `${task} needs changes`;
+    case "work_auto_approved":
+      return `${task} was approved automatically after 24 hours`;
     default:
       return null;
   }

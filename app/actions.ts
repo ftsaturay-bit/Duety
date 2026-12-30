@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseProjectForm, parseSettingsForm, type ProjectFormError } from "@/lib/project-form";
+import { linkError } from "@/lib/proof";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 import { parseHours, parseTaskForm } from "@/lib/task-form";
@@ -117,14 +118,29 @@ const messages: Record<string, string> = {
   no_tasks: "Add at least one task before agreeing on the tasks.",
   prof_email_invalid: "Enter a valid email for your prof.",
   approval_invalid: "Choose how finished work gets approved.",
+  not_task_owner: "Only the person doing this task can submit it.",
+  items_invalid: "We couldn't read your files and links. Reload the page and try again.",
+  items_count_invalid: "Add 1 to 10 files or links.",
+  link_invalid: linkError,
+  file_invalid: "One of your files didn't upload properly. Remove it and add it again.",
+  review_ended: "The 24 hours to review this work are over, so it was approved automatically.",
+  work_outdated: "A newer version was submitted while you were looking. Check it, then answer again.",
+  work_decided: "This work was already approved or sent back.",
+  cannot_vote: "You can't review this work.",
+  choice_invalid: "Choose to approve or to ask for changes.",
+  reason_invalid: "Say what needs to change, in up to 1,000 characters.",
 };
+
+// The person answered an old version, so show the new one with the message.
+const outdated = ["changes_outdated", "work_outdated", "work_decided", "review_ended"];
 
 async function callAndRefresh(name: string, args: Record<string, unknown>): Promise<string> {
   const supabase = await createClient();
   const { error } = await supabase.rpc(name, args);
   if (error) {
-    // The person answered an old version, so show the new one with the message.
-    if (error.message === "changes_outdated") refresh();
+    // Nothing approves work on its own when the 24 hours end, so do it now.
+    if (error.message === "review_ended") await supabase.rpc("check_waiting_work");
+    if (outdated.includes(error.message)) refresh();
     return messages[error.message] ?? tryAgain;
   }
   refresh();
@@ -193,6 +209,38 @@ export async function answerPlanChanges(_previous: string, formData: FormData): 
   return callAndRefresh("answer_plan_changes", {
     p_project_id: String(formData.get("project_id") ?? ""),
     p_answers: answers,
+  });
+}
+
+// Fields: task_id and items, a JSON list of 1 to 10 { kind: "link", url } or
+// { kind: "file", storage_path }. Files are already uploaded, to a proofPath.
+// The database checks the items themselves.
+export async function submitWork(_previous: string, formData: FormData): Promise<string> {
+  let items: unknown;
+  try {
+    items = JSON.parse(String(formData.get("items") ?? ""));
+  } catch {
+    return messages.items_invalid;
+  }
+  const error = await callAndRefresh("submit_work", {
+    p_task_id: String(formData.get("task_id") ?? ""),
+    p_items: items,
+  });
+  // The last version was approved, or the task removed, in the meantime.
+  if (error === messages.task_locked) refresh();
+  return error;
+}
+
+// Fields: task_id, submitted_at, choice ("approve" or "changes") and reason.
+// submitted_at stays the text the database gave: a Date would cut its
+// microseconds, and the vote would always count as outdated.
+export async function castVote(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("cast_vote", {
+    p_task_id: String(formData.get("task_id") ?? ""),
+    p_submitted_at: String(formData.get("submitted_at") ?? ""),
+    p_choice: String(formData.get("choice") ?? ""),
+    // Forms send each new line as two characters, which would count twice.
+    p_reason: String(formData.get("reason") ?? "").replaceAll("\r\n", "\n"),
   });
 }
 

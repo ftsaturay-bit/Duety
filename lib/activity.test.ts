@@ -93,3 +93,21 @@ describe("groupActivity", () => {
     expect(groupActivity([row({ action: "something_new" })], "me", now)).toEqual([]);
   });
 });
+
+describe("describeActivity for submitted work", () => {
+  const text = (action: string, changes: Partial<Activity> = {}) =>
+    describeActivity(row({ action, ...changes }), "me");
+  const nobody = { actor_id: null, profiles: null };
+
+  it("names who submitted, and the leader who decided", () => {
+    expect(text("work_submitted")).toBe("Ben submitted Poster");
+    expect(text("work_approved")).toBe("Ben approved Poster");
+    expect(text("work_changes_requested", { actor_id: "me" })).toBe("You asked for changes to Poster");
+  });
+
+  it("says only what happened when the group decided", () => {
+    expect(text("work_approved", nobody)).toBe("Poster was approved");
+    expect(text("work_changes_requested", nobody)).toBe("Poster needs changes");
+    expect(text("work_auto_approved", nobody)).toBe("Poster was approved automatically after 24 hours");
+  });
+});
