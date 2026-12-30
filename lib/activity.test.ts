@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { describeActivity, type Activity } from "./activity";
+import { describeActivity, groupActivity, type Activity } from "./activity";
 
 const row = (changes: Partial<Activity>): Activity => ({
   id: "1",
@@ -47,5 +47,49 @@ describe("describeActivity", () => {
     for (const action of actions) {
       expect(describeActivity(row({ action: action.slice(1, -1) }), "me"), action).not.toBeNull();
     }
+  });
+});
+
+describe("groupActivity", () => {
+  const now = Date.parse("2026-03-10T14:00:00Z"); // 10 PM in the Philippines
+
+  it("splits rows by day in Philippine time", () => {
+    const days = groupActivity(
+      [
+        row({ occurred_at: "2026-03-10T12:00:00Z" }),
+        row({ occurred_at: "2026-03-09T16:30:00Z" }), // 12:30 AM on the 10th
+        row({ occurred_at: "2026-03-09T12:00:00Z" }),
+        row({ occurred_at: "2026-03-01T12:00:00Z" }),
+      ],
+      "me",
+      now,
+    );
+    expect(days.map(({ day, items }) => [day, items.length])).toEqual([
+      ["today", 1],
+      ["yesterday", 1],
+      ["Mar 1", 1],
+    ]);
+    expect(days[0].items[0]).toMatchObject({ count: 2, time: "2 hr ago" });
+    expect(days[1].items[0].time).toMatch(/^8:00.PM$/i);
+  });
+
+  it("merges only the same thing in a row by the same person in the same project", () => {
+    const [{ items }] = groupActivity(
+      [
+        row({}),
+        row({}),
+        row({ action: "task_updated" }),
+        row({}),
+        row({ projects: { name: "Play" } }),
+        row({ projects: { name: "Play" }, actor_id: "other-ben" }),
+      ],
+      "me",
+      now,
+    );
+    expect(items.map((item) => item.count)).toEqual([2, 1, 1, 1, 1]);
+  });
+
+  it("leaves out days with nothing to say", () => {
+    expect(groupActivity([row({ action: "something_new" })], "me", now)).toEqual([]);
   });
 });

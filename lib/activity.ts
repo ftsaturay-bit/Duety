@@ -1,3 +1,5 @@
+import { formatManilaDay, formatManilaTime, timeAgo } from "./time";
+
 export type Activity = {
   id: string;
   action: string;
@@ -54,4 +56,25 @@ export function describeActivity(row: Activity, userId: string): string | null {
     default:
       return null;
   }
+}
+
+// The log split by day, newest first. The same thing done several times in a row
+// becomes one row with a count, showing the latest time.
+export function groupActivity(rows: Activity[], userId: string, now: number) {
+  const days: { day: string; items: { row: Activity; text: string; count: number; time: string }[] }[] = [];
+  for (const row of rows) {
+    const text = describeActivity(row, userId);
+    if (!text) continue;
+    const day = formatManilaDay(row.occurred_at, now);
+    if (days.at(-1)?.day !== day) days.push({ day, items: [] });
+    const { items } = days.at(-1)!;
+    const last = items.at(-1);
+    if (last?.text === text && last.row.actor_id === row.actor_id && last.row.projects?.name === row.projects?.name) {
+      last.count++;
+    } else {
+      const time = day === "today" ? timeAgo(row.occurred_at, now) : formatManilaTime(row.occurred_at);
+      items.push({ row, text, count: 1, time });
+    }
+  }
+  return days;
 }

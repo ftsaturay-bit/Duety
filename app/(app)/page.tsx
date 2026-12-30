@@ -1,12 +1,12 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { describeActivity, type Activity } from "@/lib/activity";
+import { groupActivity, type Activity } from "@/lib/activity";
 import { personTint, projectTints } from "@/lib/colors";
 import { buildDashboard, type Member } from "@/lib/dashboard";
 import { changeText, type PlanChange } from "@/lib/plan-changes";
 import { requireConfirmedProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { greeting, timeAgo } from "@/lib/time";
+import { greeting } from "@/lib/time";
 import { Avatar } from "@/components/avatar";
 import { CardSkeleton } from "@/components/card-skeleton";
 import { Clock, Countdown } from "@/components/clock";
@@ -31,6 +31,7 @@ import {
   scrollList,
   sectionHeading,
 } from "@/components/ui";
+import { Week } from "./week";
 
 export const metadata = { title: "Today · Duety" };
 
@@ -94,7 +95,7 @@ async function Today() {
   const tints = projectTints(projectRows);
   const toConfirm = projects.filter((project) => project.needsMyConfirmation);
   const withOpenTasks = projects.filter((project) => project.openCount > 0);
-  const activity = activityRows as unknown as Activity[];
+  const activity = groupActivity(activityRows as unknown as Activity[], profile.id, now);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -124,28 +125,13 @@ async function Today() {
                 <Stat icon={<CalendarIcon />} count={dueThisWeek} text="due in 7 days" />
               </ul>
 
-              <section className={`${panel} order-1`} aria-label="Your next 7 days">
-                <ul className="-m-3 grid grid-cols-7">
-                  {week.map((day, i) => (
-                    <li
-                      key={day.date}
-                      className={`rounded-2xl py-2 text-center ${i === 0 ? "bg-main text-on-main" : ""}`}
-                    >
-                      <p className={`text-xs ${i === 0 ? "" : "text-muted"}`}>{weekday.format(new Date(day.date))}</p>
-                      <p className="font-semibold">{Number(day.date.slice(8))}</p>
-                      <p className="flex h-2 items-center justify-center gap-1">
-                        {day.tasks.slice(0, 3).map((task) => (
-                          <span
-                            key={task.id}
-                            className={`size-2 rounded-full ${i === 0 ? "bg-on-main" : tints.get(task.project_id)?.dot}`}
-                          />
-                        ))}
-                        {day.tasks.length > 0 && <span className="sr-only">{day.tasks.length} due</span>}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <Week
+                now={now}
+                days={week.map(({ date, tasks }) => ({
+                  date,
+                  tasks: tasks.map((task) => ({ ...task, tint: tints.get(task.project_id) })),
+                }))}
+              />
 
               {next ? (
                 <Countdown start={now} task={next} projectColor={tints.get(next.project_id)?.text} />
@@ -221,31 +207,40 @@ async function Today() {
                 height="max-h-80"
                 empty="What your group does will show here."
               >
-                {activity.map((row) => {
-                  const text = describeActivity(row, profile.id);
-                  return (
-                    text && (
-                      <li key={row.id} className="flex gap-3 py-3 text-sm">
-                        <span
-                          aria-hidden="true"
-                          className={`grid size-9 shrink-0 place-items-center rounded-full font-semibold ${
-                            !row.actor_id || row.actor_id === profile.id
-                              ? "bg-soft text-ink"
-                              : personTint(row.actor_id).tile
-                          }`}
-                        >
-                          {row.profiles ? row.profiles.name.slice(0, 1).toUpperCase() : <ActivityIcon />}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="break-words">{text}</p>
-                          <p className="break-words text-muted">
-                            {row.projects?.name}, {timeAgo(row.occurred_at, now)}
-                          </p>
-                        </div>
-                      </li>
-                    )
-                  );
-                })}
+                {activity.map(({ day, items }) => (
+                  <li key={day} className="border-0 pt-3">
+                    <h3 className="mb-3 flex items-center gap-3 text-xs font-medium text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+                      <span className="inline-block first-letter:uppercase">{day}</span>
+                    </h3>
+                    <ul>
+                      {items.map(({ row, text, count, time }) => (
+                        <li key={row.id} className="group/row flex gap-3 text-sm">
+                          {/* The line down to the next person that day. */}
+                          <div aria-hidden="true" className="flex flex-col items-center">
+                            <span
+                              className={`grid size-9 shrink-0 place-items-center rounded-full font-semibold ${
+                                !row.actor_id || row.actor_id === profile.id
+                                  ? "bg-soft text-ink"
+                                  : personTint(row.actor_id).tile
+                              }`}
+                            >
+                              {row.profiles ? row.profiles.name.slice(0, 1).toUpperCase() : <ActivityIcon />}
+                            </span>
+                            <span className="my-1 w-px flex-1 bg-line group-last/row:hidden" />
+                          </div>
+                          <div className="min-w-0 flex-1 pb-4">
+                            <p className="break-words">
+                              {text}
+                              {count > 1 && <span className="font-semibold"> {count} times</span>}
+                            </p>
+                            <p className="break-words text-muted">{row.projects?.name}</p>
+                          </div>
+                          <p className="shrink-0 text-xs leading-5 text-muted">{time}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
               </Panel>
             </div>
           </div>
@@ -254,8 +249,6 @@ async function Today() {
     </div>
   );
 }
-
-const weekday = new Intl.DateTimeFormat("en-PH", { weekday: "short", timeZone: "UTC" });
 
 function Stat({ icon, count, text }: { icon: ReactNode; count: number; text: string }) {
   return (
@@ -294,7 +287,7 @@ function Panel({ title, icon, order, height, empty, seeAll, children }: PanelPro
         <p className={`${hint} mt-3`}>{empty}</p>
       ) : (
         <ul
-          className={`mt-2 -mb-3 ${height ? `${scrollList} ${height}` : "divide-y divide-line"}`}
+          className={`mt-2 -mb-3 ${height ? `${scrollList} scroll-fade ${height}` : "divide-y divide-line"}`}
           aria-label={title}
           tabIndex={height ? 0 : undefined} // so the keyboard can scroll it
         >
