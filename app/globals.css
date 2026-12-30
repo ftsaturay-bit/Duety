@@ -72,7 +72,38 @@ body {
   box-shadow: 0 0 0 6px var(--color-soft);
 }
 
+/* The new mode spreads over the old one in a growing circle. theme-switch.tsx says from where. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: spread 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--spread-from));
+  }
+  to {
+    clip-path: circle(var(--spread-radius) at var(--spread-from));
+  }
+}
+
+/* The colors inside the circle are the new mode's right away, instead of fading in. */
+:root:active-view-transition * {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
