@@ -51,7 +51,7 @@ async function JoinCard({ params }: Pick<PageProps<"/join/[token]">, "params">) 
             ? "Check that you have the full link, or ask your leader to send it again."
             : "We couldn't open this invite. Please reload the page."}
         </p>
-        <Link href="/" className={`${buttonText} mt-6 inline-block`}>
+        <Link href="/" className={`${buttonText} mt-3 -mb-3`}>
           Go to your projects
         </Link>
       </section>
@@ -97,7 +97,7 @@ async function JoinCard({ params }: Pick<PageProps<"/join/[token]">, "params">) 
           <input type="hidden" name="token" value={token} />
         </ActionForm>
       </div>
-      <Link href="/" className={`${buttonText} mt-6 inline-block`}>
+      <Link href="/" className={`${buttonText} mt-3 -mb-3`}>
         Not now
       </Link>
     </section>

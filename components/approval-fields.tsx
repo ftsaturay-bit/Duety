@@ -16,12 +16,12 @@ type Props = {
 };
 
 // The approval rule choices, used when creating a project and in its settings.
+// Goes in a <fieldset>, which names the question.
 export function ApprovalFields({ mode: savedMode = "majority", count, countProps }: Props) {
   const [mode, setMode] = useState(savedMode);
 
   return (
     <>
-      <legend className={label}>Who approves finished work?</legend>
       <div className="space-y-3">
         {modes.map(({ value, text }) => (
           <label key={value} className="flex items-center gap-3 text-sm">

@@ -69,6 +69,7 @@ export function ProjectForm() {
       </div>
 
       <fieldset>
+        <legend className={label}>Who approves finished work?</legend>
         <ApprovalFields countProps={invalid("approval_invalid")} />
         {error("approval_invalid", "Choose an approval rule. A set number must be at least 1.")}
       </fieldset>

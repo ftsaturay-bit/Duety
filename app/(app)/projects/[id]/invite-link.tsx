@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { buttonSmall, hint, input, label } from "@/components/ui";
+import { useLayoutEffect, useState } from "react";
+import { LinkIcon } from "@/components/icons";
+import { Tile } from "@/components/tile";
+import { buttonSecondary, hint, input, panel, sectionHeading } from "@/components/ui";
 
 export function InviteLink({ url }: { url: string }) {
   const [status, setStatus] = useState("");
+  // Next.js keeps this page hidden after you leave it, so forget an old message.
+  useLayoutEffect(() => () => setStatus(""), []);
 
   async function copy() {
     try {
@@ -16,19 +20,28 @@ export function InviteLink({ url }: { url: string }) {
   }
 
   return (
-    <div className="mt-6">
-      <label htmlFor="invite" className={label}>
-        Invite link
-      </label>
-      <div className="flex gap-2">
-        <input id="invite" className={input} value={url} readOnly onFocus={(e) => e.target.select()} />
-        <button type="button" className={buttonSmall} onClick={copy}>
-          Copy
-        </button>
+    <section className={panel} aria-labelledby="invite-heading">
+      <div className="flex items-center gap-3">
+        <Tile>
+          <LinkIcon />
+        </Tile>
+        <h2 id="invite-heading" className={sectionHeading}>
+          Invite link
+        </h2>
       </div>
-      <p role="status" className={`${hint} mt-2`}>
+      <input
+        aria-labelledby="invite-heading"
+        className={`${input} mt-4`}
+        value={url}
+        readOnly
+        onFocus={(e) => e.target.select()}
+      />
+      <button type="button" className={`${buttonSecondary} mt-2`} onClick={copy}>
+        Copy
+      </button>
+      <p role="status" className={`${hint} mt-3`}>
         {status || "Anyone with this link can join."}
       </p>
-    </div>
+    </section>
   );
 }

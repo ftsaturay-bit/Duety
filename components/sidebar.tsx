@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AddIcon, ProjectIcon, TodayIcon } from "@/components/icons";
+import { AddIcon, CalendarIcon, ProjectIcon, TasksIcon, TodayIcon } from "@/components/icons";
 import { ProjectBranches } from "@/components/project-branches";
 import { buttonSmall } from "@/components/ui";
 
@@ -50,6 +50,8 @@ export function Sidebar({ projects, children }: Props) {
       <nav id="sidebar" aria-label="Main" className={`mt-4 space-y-1 md:block ${open ? "" : "hidden"}`}>
         <p className={group}>You</p>
         {link("/", <TodayIcon />, "Today", pathname === "/")}
+        {link("/my-tasks", <TasksIcon />, "My tasks", pathname === "/my-tasks")}
+        {link("/calendar", <CalendarIcon />, "Calendar", pathname === "/calendar")}
         <p className={group}>Projects</p>
         {projects.map((project) => {
           const href = `/projects/${project.id}`;

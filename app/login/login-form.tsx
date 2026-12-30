@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -25,6 +25,19 @@ export function LoginForm({ next, linkFailed }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     linkFailed ? "That sign-in link didn't work. Please try again." : "",
+  );
+
+  // Next.js keeps this page hidden after sign-in and shows it again after signing
+  // out, so it starts over when it's hidden.
+  useLayoutEffect(
+    () => () => {
+      setEmail("");
+      setCode("");
+      setSent(false);
+      setBusy(false);
+      setError("");
+    },
+    [],
   );
 
   function callbackUrl() {
@@ -123,7 +136,7 @@ export function LoginForm({ next, linkFailed }: Props) {
 
         <button
           type="button"
-          className={`${buttonText} mt-6`}
+          className={`${buttonText} mt-3 -mb-3`}
           onClick={() => {
             setSent(false);
             setCode("");

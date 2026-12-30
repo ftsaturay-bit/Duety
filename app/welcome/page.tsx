@@ -2,16 +2,12 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/profile";
 import { safeNext } from "@/lib/safe-next";
-import { confirmAge, signOut } from "@/app/actions";
+import { finishWelcome, signOut } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
 import { CardSkeleton } from "@/components/card-skeleton";
-import { buttonPrimary, buttonText, card, errorText, heading, hint, page } from "@/components/ui";
+import { buttonPrimary, buttonText, card, heading, hint, input, label, page } from "@/components/ui";
 
 export const metadata = { title: "Welcome · Duety" };
-
-const errors: Record<string, string> = {
-  age: "Please tick the box to continue.",
-  save: "We couldn't save that. Please try again.",
-};
 
 export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
   return (
@@ -25,21 +21,47 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
 
 async function WelcomeCard({ searchParams }: Pick<PageProps<"/welcome">, "searchParams">) {
   const profile = await requireProfile();
-  const { error, next: nextParam } = await searchParams;
+  const { next: nextParam } = await searchParams;
   const next = safeNext(typeof nextParam === "string" ? nextParam : null);
   if (profile.age_confirmed_at) redirect(next);
 
-  const message = typeof error === "string" ? errors[error] : undefined;
+  // Email sign-ups start with the part before the @ as their name. Ask for a real one.
+  const startingName = profile.name === profile.email?.split("@")[0] ? "" : profile.name;
 
   return (
     <section className={card} aria-labelledby="welcome-heading">
       <h1 id="welcome-heading" className={heading}>
-        Welcome, {profile.name}
+        Welcome to Duety
       </h1>
       <p className={`${hint} mt-2`}>Duety is for people aged 13 and older.</p>
 
-      <form action={confirmAge} className="mt-6 space-y-6">
+      <ActionForm
+        key={profile.id} // the next person on this device starts with an empty form
+        action={finishWelcome}
+        button="Continue"
+        pendingButton="Saving…"
+        buttonClassName={buttonPrimary}
+        className="mt-6 space-y-6"
+      >
         <input type="hidden" name="next" value={next} />
+        <div>
+          <label htmlFor="name" className={label}>
+            Your name
+          </label>
+          <input
+            id="name"
+            name="name"
+            className={input}
+            autoComplete="name"
+            maxLength={80}
+            required
+            defaultValue={startingName}
+            aria-describedby="name-hint"
+          />
+          <p id="name-hint" className={`${hint} mt-2`}>
+            Your groupmates will see this.
+          </p>
+        </div>
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
@@ -50,18 +72,9 @@ async function WelcomeCard({ searchParams }: Pick<PageProps<"/welcome">, "search
           />
           I confirm I am 13 or older.
         </label>
-        <button type="submit" className={buttonPrimary}>
-          Continue
-        </button>
-      </form>
+      </ActionForm>
 
-      {message && (
-        <p role="alert" className={`${errorText} mt-4`}>
-          {message}
-        </p>
-      )}
-
-      <form action={signOut} className="mt-6">
+      <form action={signOut} className="mt-3 -mb-3">
         <button type="submit" className={buttonText}>
           Sign out
         </button>

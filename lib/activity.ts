@@ -41,14 +41,16 @@ export function describeActivity(row: Activity, userId: string): string | null {
       return `${who} picked ${task}`;
     case "task_removed":
       return `${who} removed ${task}`;
+    case "task_restored":
+      return `${who} brought back ${task}`;
     case "task_released":
       return `${task} is open to pick again`;
     case "member_confirmed_plan":
-      return `${who} confirmed the plan`;
+      return `${who} agreed on the tasks`;
     case "plan_confirmed":
-      return "The plan is confirmed";
+      return "The group agreed on the tasks";
     case "plan_reopened":
-      return "The plan needs confirming again";
+      return "The group needs to agree on the tasks again";
     default:
       return null;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatManila, formatManilaShort, greeting, manilaToUtc, timeAgo, timeLeft, utcToManila } from "./time";
+import { formatManila, formatManilaShort, formatManilaTime, greeting, manilaToUtc, timeAgo, timeLeft, utcToManila } from "./time";
 
 describe("formatManila", () => {
   it("adds 8 hours to a UTC time", () => {
@@ -9,6 +9,10 @@ describe("formatManila", () => {
   it("rolls over to the next day after midnight in Manila", () => {
     expect(formatManila(new Date("2026-01-01T23:30:00Z"))).toMatch(/Jan 2, 2026.*7:30\sAM/);
   });
+});
+
+it("formatManilaTime shows only the time in Manila", () => {
+  expect(formatManilaTime("2026-03-10T12:00:00Z")).toMatch(/^8:00\sPM$/i);
 });
 
 describe("manilaToUtc", () => {
@@ -35,15 +39,12 @@ describe("timeLeft", () => {
   const now = Date.parse("2026-03-10T12:00:00Z");
 
   it.each([
-    ["2026-03-10T14:00:00Z", "2h left"],
-    ["2026-03-10T14:15:30Z", "2h 15m left"],
-    ["2026-03-10T12:45:00Z", "45m left"],
-    ["2026-03-12T11:00:00Z", "47h left"],
-    ["2026-03-13T11:00:00Z", "2 days left"],
-    ["2026-03-10T12:00:30Z", "Due now"],
-    ["2026-03-10T11:00:00Z", "Due now"],
-  ])("counts down to %s", (deadline, text) => {
-    expect(timeLeft(deadline, now)).toBe(text);
+    ["2026-03-10T14:15:30Z", [0, 2, 15, 30]],
+    ["2026-03-12T11:59:59Z", [1, 23, 59, 59]],
+    ["2026-03-13T12:00:00Z", [3, 0, 0, 0]],
+    ["2026-03-10T11:00:00Z", [0, 0, 0, 0]],
+  ])("splits the time until %s", (deadline, [days, hours, minutes, seconds]) => {
+    expect(timeLeft(deadline, now)).toEqual({ days, hours, minutes, seconds });
   });
 });
 

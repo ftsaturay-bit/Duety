@@ -13,10 +13,12 @@ export async function signOut() {
   redirect("/login");
 }
 
-export async function confirmAge(formData: FormData) {
+// Runs from ActionForm on /welcome. Fields: next, name and age.
+export async function finishWelcome(_previous: string, formData: FormData): Promise<string> {
   const next = safeNext(String(formData.get("next") ?? ""));
-  const retry = (error: string) => `/welcome?error=${error}&next=${encodeURIComponent(next)}`;
-  if (formData.get("age") !== "yes") redirect(retry("age"));
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name || name.length > 80) return "Enter your name, up to 80 characters.";
+  if (formData.get("age") !== "yes") return "Please tick the box to continue.";
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -24,9 +26,9 @@ export async function confirmAge(formData: FormData) {
 
   const { error } = await supabase
     .from("profiles")
-    .update({ age_confirmed_at: new Date().toISOString() })
+    .update({ name, age_confirmed_at: new Date().toISOString() })
     .eq("id", data.claims.sub);
-  if (error) redirect(retry("save"));
+  if (error) return "We couldn't save that. Please try again.";
 
   redirect(next);
 }
@@ -108,7 +110,10 @@ const messages: Record<string, string> = {
   owner_not_member: "That person is not an active member of this project.",
   task_not_open: "Someone else already has this task.",
   task_locked: "This task was submitted, approved or removed, so it can't be changed.",
-  no_tasks: "Add at least one task before confirming the plan.",
+  task_not_removed: "This task is already back on the list.",
+  changes_outdated: "The tasks changed while you were looking. Check the new version and answer again.",
+  answers_invalid: "We couldn't read your answers. Reload the page and try again.",
+  no_tasks: "Add at least one task before agreeing on the tasks.",
   prof_email_invalid: "Enter a valid email for your prof.",
   approval_invalid: "Choose how finished work gets approved.",
 };
@@ -116,7 +121,11 @@ const messages: Record<string, string> = {
 async function callAndRefresh(name: string, args: Record<string, unknown>): Promise<string> {
   const supabase = await createClient();
   const { error } = await supabase.rpc(name, args);
-  if (error) return messages[error.message] ?? tryAgain;
+  if (error) {
+    // The person answered an old version, so show the new one with the message.
+    if (error.message === "changes_outdated") refresh();
+    return messages[error.message] ?? tryAgain;
+  }
   refresh();
   return "";
 }
@@ -167,8 +176,23 @@ export async function removeTask(_previous: string, formData: FormData): Promise
   return callAndRefresh("remove_task", { p_task_id: String(formData.get("task_id") ?? "") });
 }
 
-export async function confirmPlan(_previous: string, formData: FormData): Promise<string> {
-  return callAndRefresh("confirm_plan", { p_project_id: String(formData.get("project_id") ?? "") });
+export async function restoreTask(_previous: string, formData: FormData): Promise<string> {
+  return callAndRefresh("restore_task", { p_task_id: String(formData.get("task_id") ?? "") });
+}
+
+// Fields: project_id and answers (JSON of toAnswers for the rows on screen).
+// The database checks the answers themselves.
+export async function answerPlanChanges(_previous: string, formData: FormData): Promise<string> {
+  let answers: unknown;
+  try {
+    answers = JSON.parse(String(formData.get("answers") ?? ""));
+  } catch {
+    return messages.answers_invalid;
+  }
+  return callAndRefresh("answer_plan_changes", {
+    p_project_id: String(formData.get("project_id") ?? ""),
+    p_answers: answers,
+  });
 }
 
 // Fields: project_id and the ones parseSettingsForm reads.

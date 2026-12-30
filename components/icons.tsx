@@ -58,6 +58,12 @@ export const CalendarIcon = () => (
   </Icon>
 );
 
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1" />
+  </Icon>
+);
+
 export const WaitingIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="9" />

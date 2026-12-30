@@ -1,6 +1,8 @@
 "use client";
 
-import { Fragment, startTransition, useActionState, useState, type ReactNode } from "react";
+import { Fragment, startTransition, useActionState, useLayoutEffect, useState, type ReactNode } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useNotice } from "@/components/notice";
 import { errorText, savedText } from "@/components/ui";
 
 type Props = {
@@ -11,6 +13,7 @@ type Props = {
   className?: string;
   confirm?: string; // asked before submitting
   done?: string; // said once the action has worked
+  notice?: string; // like `done`, but for a form that moves or disappears once it has worked
   resetKey?: string | number | null; // when it changes, the fields go back to their saved values
   children?: ReactNode;
 };
@@ -24,12 +27,27 @@ export function ActionForm({
   className,
   confirm,
   done,
+  notice,
   resetKey,
   children,
 }: Props) {
-  const [error, formAction, pending] = useActionState(action, "");
+  const say = useNotice();
+  async function actAndSay(previous: string, formData: FormData) {
+    try {
+      const error = await action(previous, formData);
+      if (!error && notice) say(notice);
+      return error;
+    } catch (error) {
+      unstable_rethrow(error); // Next.js uses errors for redirects
+      return "We couldn't reach Duety. Check your internet and try again.";
+    }
+  }
+  const [error, formAction, pending] = useActionState(actAndSay, "");
   const [sent, setSent] = useState(false);
   const worked = sent && !pending && !error;
+  // Next.js keeps the page hidden after you leave it, so an old message is
+  // dropped then instead of showing again later.
+  useLayoutEffect(() => () => setSent(false), []);
 
   return (
     <div>
@@ -57,7 +75,7 @@ export function ActionForm({
           {worked && done}
         </p>
       )}
-      {error && (
+      {sent && error && (
         <p role="alert" className={`${errorText} mt-2`}>
           {error}
         </p>
