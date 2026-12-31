@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bell } from "@/components/bell";
 import { AddIcon, CalendarIcon, ProjectIcon, TasksIcon, TodayIcon } from "@/components/icons";
 import { ProjectBranches } from "@/components/project-branches";
 import { buttonSmall } from "@/components/ui";
@@ -36,8 +37,9 @@ export function Sidebar({ projects, children }: Props) {
 
   return (
     <div className="border-b border-line bg-side p-4 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 md:[scrollbar-color:var(--color-field)_transparent] md:[scrollbar-width:thin]">
-      <div className="flex items-center justify-between px-3">
-        <span className="font-serif text-2xl font-semibold">Duety</span>
+      <div className="flex items-center gap-2 pl-3">
+        <span className="mr-auto font-serif text-2xl font-semibold">Duety</span>
+        <Bell onNavigate={() => setOpen(false)} />
         <button
           type="button"
           className={`${buttonSmall} md:hidden`}

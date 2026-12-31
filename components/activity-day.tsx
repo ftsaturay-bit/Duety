@@ -1,16 +1,24 @@
+import type { ReactNode } from "react";
 import type { groupActivity } from "@/lib/activity";
 import { personTint } from "@/lib/colors";
 import { ActivityIcon } from "@/components/icons";
 
 type Props = ReturnType<typeof groupActivity>[number] & { userId: string };
 
+// The day in the middle of a divider.
+export function DayHeading({ as: Heading = "h3", children }: { as?: "h2" | "h3"; children: ReactNode }) {
+  return (
+    <Heading className="mb-3 flex items-center gap-3 text-xs font-medium text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      <span className="inline-block first-letter:uppercase">{children}</span>
+    </Heading>
+  );
+}
+
 // One day on the activity timeline, on Today and on a project's Activity tab.
 export function ActivityDay({ day, items, userId }: Props) {
   return (
     <li className="border-0 pt-3">
-      <h3 className="mb-3 flex items-center gap-3 text-xs font-medium text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-        <span className="inline-block first-letter:uppercase">{day}</span>
-      </h3>
+      <DayHeading>{day}</DayHeading>
       <ul>
         {items.map(({ row, text, count, time }) => (
           <li key={row.id} className="group/row flex gap-3 text-sm">
