@@ -91,3 +91,10 @@ export function timeAgo(value: string, now: number): string {
   if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} hr ago`;
   return monthDay.format(Date.parse(value));
 }
+
+// How long until work submitted at `value` is approved by itself, 24 hours later:
+// "in 8 hours", "in 1 hour" or "in less than an hour".
+export function hoursLeft(value: string, now: number): string {
+  const hours = Math.floor((Date.parse(value) - now) / 3_600_000) + 24;
+  return hours < 1 ? "in less than an hour" : `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+}

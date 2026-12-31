@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatManila, formatManilaShort, formatManilaTime, greeting, manilaToUtc, timeAgo, timeLeft, utcToManila } from "./time";
+import { formatManila, formatManilaShort, formatManilaTime, greeting, hoursLeft, manilaToUtc, timeAgo, timeLeft, utcToManila } from "./time";
 
 describe("formatManila", () => {
   it("adds 8 hours to a UTC time", () => {
@@ -74,4 +74,11 @@ describe("short dates", () => {
     expect(greeting(Date.parse("2026-03-10T04:00:00Z"))).toBe("Good afternoon");
     expect(greeting(Date.parse("2026-03-10T10:00:00Z"))).toBe("Good evening");
   });
+});
+
+it("hoursLeft counts down the 24 hours after submitting", () => {
+  const at = "2026-03-10T00:00:00.123456+00:00";
+  expect(hoursLeft(at, Date.parse("2026-03-10T15:30:00Z"))).toBe("in 8 hours");
+  expect(hoursLeft(at, Date.parse("2026-03-10T22:30:00Z"))).toBe("in 1 hour");
+  expect(hoursLeft(at, Date.parse("2026-03-10T23:30:00Z"))).toBe("in less than an hour");
 });

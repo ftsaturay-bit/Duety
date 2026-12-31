@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatManilaDay, formatManilaTime, timeAgo } from "./time";
 
 export type Activity = {
@@ -6,10 +7,38 @@ export type Activity = {
   occurred_at: string;
   actor_id: string | null;
   details: { to?: string | null };
-  projects: { name: string } | null;
+  projects?: { name: string } | null; // left out inside a project
   profiles: { name: string } | null; // who did it
   tasks: { title: string } | null;
 };
+
+// One page of a project's log, newest first, starting after the `before` row.
+// `more` says whether older rows are left. Null if it couldn't load.
+export async function loadActivity(
+  supabase: SupabaseClient,
+  projectId: string,
+  before?: { occurred_at: string; seq: number },
+) {
+  const size = 30;
+  let query = supabase
+    .from("activity_log")
+    .select("id, seq, action, occurred_at, actor_id, details, profiles(name), tasks(title)")
+    .eq("project_id", projectId)
+    .order("occurred_at", { ascending: false })
+    .order("seq", { ascending: false })
+    .limit(size + 1);
+  if (before) {
+    const at = `"${before.occurred_at}"`;
+    query = query.or(`occurred_at.lt.${at},and(occurred_at.eq.${at},seq.lt.${before.seq})`);
+  }
+  const { data } = await query;
+  if (!data) return null;
+  return {
+    rows: data.slice(0, size) as unknown as (Activity & { seq: number })[],
+    more: data.length > size,
+    now: Date.now(),
+  };
+}
 
 // One activity log row in plain words, or null if there's nothing to say.
 export function describeActivity(row: Activity, userId: string): string | null {
