@@ -20,6 +20,8 @@ const contentTypes: Record<string, string> = {
   m4a: "audio/mp4",
   wav: "audio/wav",
 };
+// For the file picker.
+export const acceptedFiles = Object.keys(contentTypes).map((ext) => `.${ext}`).join(",");
 const videos = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "wmv", "3gp"];
 const maxBytes = 10 * 1024 * 1024; // the bucket's limit
 
@@ -71,6 +73,32 @@ export function opensInBrowser(path: string): boolean {
 }
 
 export const linkError = "Enter a link that starts with http:// or https://, up to 2,000 characters.";
+
+export type Proof = {
+  id: string;
+  task_id: string;
+  kind: "file" | "link";
+  storage_path: string | null;
+  url: string | null;
+  created_at: string;
+};
+
+// One work_submitted row of the log. The deadline is the one at that moment.
+export type Submission = { task_id: string; actor_id: string; occurred_at: string; deadline: string };
+
+// Everything submitted for a task, latest version first. The proof of one
+// version was saved with exactly the time of its row in the log.
+export function proofVersions(taskId: string, submissions: Submission[], proof: Proof[]) {
+  return submissions
+    .filter((row) => row.task_id === taskId)
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))
+    .map((row) => ({
+      at: row.occurred_at,
+      by: row.actor_id,
+      late: Date.parse(row.occurred_at) > Date.parse(row.deadline),
+      items: proof.filter((item) => item.task_id === taskId && item.created_at === row.occurred_at),
+    }));
+}
 
 // The same check as submit_work in the database, which also trims the link.
 export function isLink(value: string): boolean {

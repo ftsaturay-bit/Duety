@@ -65,6 +65,11 @@ body {
   color: var(--color-ink);
 }
 
+/* The page stays still behind a pop-up window. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* Strong ring for contrast, with a soft glow. */
 :focus-visible {
   outline: 2px solid var(--color-ink);

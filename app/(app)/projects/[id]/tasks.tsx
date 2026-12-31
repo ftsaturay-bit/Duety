@@ -1,14 +1,18 @@
 import type { ReactNode } from "react";
 import { assignTask, createTask, pickTask, removeTask, setTaskHours, updateTask } from "@/app/actions";
+import type { Review } from "@/lib/dashboard";
 import { describeHours, hoursRange, type Difficulty, type Size } from "@/lib/estimate";
+import { opensInBrowser, proofName, type proofVersions } from "@/lib/proof";
 import { groupTasks } from "@/lib/task-groups";
 import { formatManilaShort, utcToManila } from "@/lib/time";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
-import { AddIcon } from "@/components/icons";
+import { AddIcon, FileIcon, LinkIcon } from "@/components/icons";
 import { NoticeArea } from "@/components/notice";
 import { TimeNote } from "@/components/time-note";
 import { buttonSmall, buttonText, errorText, hint, input, label, panel, sectionHeading } from "@/components/ui";
+import { ReviewWork } from "./review-work";
+import { SubmitWork } from "./submit-work";
 
 export type Task = {
   id: string;
@@ -19,6 +23,10 @@ export type Task = {
   agreed_hours: number;
   deadline: string;
   status: "open" | "assigned" | "submitted" | "approved" | "changes_requested";
+  versions: ReturnType<typeof proofVersions>; // submitted work, latest first
+  review_mode: "leader" | "majority" | "count" | null; // the approval rule when it was submitted
+  auto_approved: boolean;
+  review?: Review; // what this person may know about the votes
 };
 
 export type Person = { id: string; name: string };
@@ -28,7 +36,7 @@ const difficulties = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const statuses = {
   open: "Open",
   assigned: "Assigned",
-  submitted: "Submitted",
+  submitted: "Waiting for approval",
   approved: "Approved",
   changes_requested: "Changes requested",
 };
@@ -51,8 +59,8 @@ type Props = {
   children: ReactNode; // the plan, beside the tasks on wide screens and above them on phones
 };
 
-export function Tasks({ projectId, tasks, children, ...rest }: Props) {
-  const { userId, people, isLeader, othersAgreed } = rest;
+export function Tasks({ tasks, children, ...rest }: Props) {
+  const { projectId, userId, people, isLeader, othersAgreed } = rest;
   const { now, mine, open, others } = groupTasks(userId, tasks);
   const shared = { ...rest, now };
 
@@ -110,7 +118,7 @@ export function Tasks({ projectId, tasks, children, ...rest }: Props) {
 }
 
 type MarkedTask = ReturnType<typeof groupTasks<Task>>["mine"][number];
-type RowProps = Omit<Props, "projectId" | "tasks" | "children"> & { now: number };
+type RowProps = Omit<Props, "tasks" | "children"> & { now: number };
 
 // A group with no tasks is hidden, unless it has something to say.
 function Group({ title, tasks, empty, ...rest }: RowProps & { title: string; tasks: MarkedTask[]; empty?: string }) {
@@ -133,12 +141,15 @@ function Group({ title, tasks, empty, ...rest }: RowProps & { title: string; tas
   );
 }
 
-function TaskRow({ task, userId, people, names, isLeader, othersAgreed, now }: RowProps & { task: MarkedTask }) {
+function TaskRow({ task, projectId, userId, people, names, isLeader, othersAgreed, now }: RowProps & { task: MarkedTask }) {
   const isMine = task.current_owner === userId;
   const isOpen = task.status === "open";
   const owner = task.current_owner ? (names[task.current_owner] ?? "Member") : null;
   const range = hoursRange(task.agreed_hours);
   const isEditable = canChange(task.status);
+  const isPastWork = !isOpen && task.status !== "assigned"; // submitted at least once
+  // Only for the version shown here. A newer one shows up after a reload.
+  const canReview = !!task.review?.can_vote && task.review.submitted_at === task.versions[0]?.at;
   const time = `about ${describeHours(task.agreed_hours)}`;
 
   return (
@@ -167,6 +178,15 @@ function TaskRow({ task, userId, people, names, isLeader, othersAgreed, now }: R
                 {task.overdue ? "Was due" : "Due"} {formatManilaShort(task.deadline, now)}
               </span>
               <TimeNote urgency={task.urgency} overdue={task.overdue} isMine={isMine} />
+              {canReview && !task.review?.my_choice ? (
+                <span className="block font-semibold">Needs your approval</span>
+              ) : (
+                isPastWork && (
+                  <span className={`block ${isMine && task.status === "changes_requested" ? "font-semibold" : "text-muted"}`}>
+                    {task.auto_approved ? "Approved automatically" : statuses[task.status]}
+                  </span>
+                )
+              )}
             </span>
           </span>
           <span
@@ -178,9 +198,45 @@ function TaskRow({ task, userId, people, names, isLeader, othersAgreed, now }: R
         </summary>
 
         <div className="space-y-5 pt-1 pb-5 sm:pl-12">
+        {isMine && task.review?.changes_reason && (
+          <div className="rounded-2xl border border-line bg-side px-4 py-3 text-sm">
+            <h3 className="font-semibold">What to change</h3>
+            <p className="break-words whitespace-pre-wrap">{task.review.changes_reason}</p>
+          </div>
+        )}
+        {task.versions.length > 0 && (
+          <SubmittedWork versions={task.versions} owner={task.current_owner} names={names} now={now}>
+            {task.status === "submitted" && (
+              <p className="mt-2 text-muted">
+                Approved automatically {formatManilaShort(dayAfter(task.versions[0].at), now)}, unless someone asks for
+                changes.
+              </p>
+            )}
+          </SubmittedWork>
+        )}
+        {/* Always there, so it can still say why an answer didn't count. */}
+        {!isMine && task.versions.length > 0 && (
+          <ReviewWork
+            taskId={task.id}
+            title={task.title}
+            submittedAt={task.versions[0].at}
+            canReview={canReview}
+            myChoice={task.review?.my_choice ?? null}
+            isNamed={isLeader && task.review_mode === "leader"}
+          />
+        )}
+        {/* Always there for the owner, so its window can still say why submitting didn't work. */}
+        {isMine && (
+          <SubmitWork projectId={projectId} taskId={task.id} title={task.title} status={task.status} />
+        )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-muted">Status</dt>
-          <dd>{statuses[task.status]}</dd>
+          {/* The row already says it for the others. */}
+          {!isPastWork && (
+            <>
+              <dt className="text-muted">Status</dt>
+              <dd>{statuses[task.status]}</dd>
+            </>
+          )}
           <dt className="text-muted">Size</dt>
           <dd>{sizes[task.size]}</dd>
           <dt className="text-muted">Difficulty</dt>
@@ -308,6 +364,80 @@ function TaskRow({ task, userId, people, names, isLeader, othersAgreed, now }: R
         </div>
       )}
     </>
+  );
+}
+
+const dayAfter = (time: string) => new Date(Date.parse(time) + 24 * 60 * 60 * 1000).toISOString();
+
+function SubmittedWork({
+  versions,
+  owner,
+  names,
+  now,
+  children,
+}: Pick<MarkedTask, "versions"> & {
+  owner: string | null;
+  names: Record<string, string>;
+  now: number;
+  children: ReactNode; // below the latest version
+}) {
+  const [latest, ...earlier] = versions;
+  const about = ({ at, by, late }: typeof latest) => (
+    <>
+      {formatManilaShort(at, now)}
+      {by !== owner && `, by ${names[by] ?? "Member"}`}
+      {late && <span className="font-medium text-danger"> · Submitted late</span>}
+    </>
+  );
+
+  return (
+    <div className="text-sm">
+      <h3 className="font-semibold">Submitted work</h3>
+      <p className="text-muted">{about(latest)}</p>
+      <ProofList items={latest.items} />
+      {children}
+      {earlier.map((version) => (
+        <details key={version.at} className="group/version">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span
+              aria-hidden="true"
+              className="text-lg leading-none transition-transform duration-150 group-open/version:rotate-90"
+            >
+              ›
+            </span>
+            <span>Earlier version, {about(version)}</span>
+          </summary>
+          <ProofList items={version.items} />
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function ProofList({ items }: Pick<MarkedTask["versions"][number], "items">) {
+  return (
+    <ul className="mt-2 divide-y divide-line border-y border-line">
+      {items.map(({ id, url, storage_path }) => {
+        const opens = !storage_path || opensInBrowser(storage_path);
+        return (
+          <li key={id}>
+            {/* Not next/link, which could ask for the file before anyone opens it. */}
+            <a
+              href={url ?? `/proof/${id}`}
+              target={opens ? "_blank" : undefined}
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center gap-3 py-2 hover:underline"
+            >
+              {url ? <LinkIcon /> : <FileIcon />}
+              <span className="min-w-0 flex-1 truncate">
+                {storage_path ? proofName(storage_path) : url?.replace(/^https?:\/\//i, "")}
+              </span>
+              <span className="shrink-0 text-muted">{opens ? "Open" : "Download"}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

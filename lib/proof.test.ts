@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkFile, isLink, opensInBrowser, proofName, proofPath } from "./proof";
+import { checkFile, isLink, opensInBrowser, proofName, proofPath, proofVersions } from "./proof";
 
 const sql = readFileSync("supabase/migrations/20261231000000_proof_and_votes.sql", "utf8");
 
@@ -77,4 +77,29 @@ it("isLink allows only web links of up to 2000 characters", () => {
   for (const link of ["", "a.co", "javascript:alert(1)", "https://", "https:///a", "https://a b", "x https://a.co", long(2001)]) {
     expect(isLink(link), link).toBe(false);
   }
+});
+
+describe("proofVersions", () => {
+  const first = "2026-12-30T10:00:00.123456+00:00";
+  const second = "2026-12-31T10:00:00.123456+00:00";
+  const deadline = "2026-12-31T00:00:00+00:00";
+  const link = (id: string, task_id: string, created_at: string) => ({
+    id, task_id, created_at, kind: "link" as const, storage_path: null, url: "https://a.b",
+  });
+
+  it("groups a task's proof by version, latest first, and marks the late ones", () => {
+    const versions = proofVersions(
+      "t1",
+      [
+        { task_id: "t1", actor_id: "ben", occurred_at: first, deadline },
+        { task_id: "t2", actor_id: "ana", occurred_at: first, deadline },
+        { task_id: "t1", actor_id: "ben", occurred_at: second, deadline },
+      ],
+      [link("a", "t1", first), link("b", "t2", first), link("c", "t1", second)],
+    );
+    expect(versions.map((v) => [v.at, v.late, v.items.map((item) => item.id)])).toEqual([
+      [second, true, ["c"]],
+      [first, false, ["a"]],
+    ]);
+  });
 });
