@@ -123,8 +123,8 @@
     "enabled": true,
     // Port to use for the email testing server web interface.
     "port": 44324, // not 54324: Windows can lend that number to a browser
-    // Uncomment to expose additional ports for testing user applications that send emails.
-    // "smtp_port": 54325,
+    // Where the app sends its warning emails locally (SMTP_URL).
+    "smtp_port": 44325, // not 54325, for the same reason
     // "pop3_port": 54326,
     // "admin_email": "admin@email.com",
     // "sender_name": "Admin",

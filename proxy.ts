@@ -4,6 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 // Runs before every page: refreshes the sign-in session cookie and sends
 // signed-out visitors to /login.
 export async function proxy(request: NextRequest) {
+  // Called by the database, which has no session. The route checks a secret instead.
+  if (request.nextUrl.pathname === "/api/send-emails") return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
