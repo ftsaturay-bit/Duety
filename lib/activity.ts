@@ -91,6 +91,11 @@ export function describeActivity(row: Activity, userId: string): string | null {
       return row.actor_id ? `${who} asked for changes to ${task}` : `${task} needs changes`;
     case "work_auto_approved":
       return `${task} was approved automatically after 24 hours`;
+    // From the timer, so nobody is named.
+    case "task_group_alert":
+      return `${task} isn't finished yet`;
+    case "task_at_risk":
+      return `${task} is at risk of being late`;
     default:
       return null;
   }

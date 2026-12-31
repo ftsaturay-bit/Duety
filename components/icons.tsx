@@ -64,8 +64,8 @@ export const LinkIcon = () => (
   </Icon>
 );
 
-export const WaitingIcon = () => (
-  <Icon>
+export const WaitingIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
   </Icon>
@@ -74,6 +74,18 @@ export const WaitingIcon = () => (
 export const ActivityIcon = () => (
   <Icon>
     <path d="M3 12h4l3-8 4 16 3-8h4" />
+  </Icon>
+);
+
+export const BellIcon = () => (
+  <Icon>
+    <path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10ZM10 20a2.2 2.2 0 0 0 4 0" />
+  </Icon>
+);
+
+export const CheckIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
   </Icon>
 );
 

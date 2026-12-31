@@ -111,3 +111,10 @@ describe("describeActivity for submitted work", () => {
     expect(text("work_auto_approved", nobody)).toBe("Poster was approved automatically after 24 hours");
   });
 });
+
+it("describes a warning without naming anyone", () => {
+  const warning = (action: string) =>
+    describeActivity(row({ action, actor_id: null, profiles: null }), "me");
+  expect(warning("task_group_alert")).toBe("Poster isn't finished yet");
+  expect(warning("task_at_risk")).toBe("Poster is at risk of being late");
+});
