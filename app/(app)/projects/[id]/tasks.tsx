@@ -148,8 +148,9 @@ function TaskRow({ task, projectId, userId, people, names, isLeader, othersAgree
   const range = hoursRange(task.agreed_hours);
   const isEditable = canChange(task.status);
   const isPastWork = !isOpen && task.status !== "assigned"; // submitted at least once
-  // Only for the version shown here. A newer one shows up after a reload.
-  const canReview = !!task.review?.can_vote && task.review.submitted_at === task.versions[0]?.at;
+  // Only for the version shown here, with its files. A newer one shows up after a reload.
+  const latest = task.versions[0];
+  const canReview = !!task.review?.can_vote && task.review.submitted_at === latest?.at && latest.items.length > 0;
   const time = `about ${describeHours(task.agreed_hours)}`;
 
   return (

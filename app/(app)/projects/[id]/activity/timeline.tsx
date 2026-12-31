@@ -25,10 +25,11 @@ export function Timeline({ projectId, userId, first }: Props) {
       if (older) setLoaded({ ...older, rows: [...rows, ...older.rows] });
     });
 
+  // Coming back to this page keeps the state but brings a newer first.now.
   return (
     <>
       <ul className="mt-2">
-        {groupActivity(rows, userId, now).map((day) => (
+        {groupActivity(rows, userId, Math.max(now, first.now)).map((day) => (
           <ActivityDay key={day.day} {...day} userId={userId} />
         ))}
       </ul>

@@ -444,6 +444,17 @@ create policy "proof bucket: task owner uploads" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'proof' and public.can_upload_proof_object(name));
 
+-- Files upload as soon as they are chosen, so until one is submitted only its uploader can open it.
+drop policy "proof bucket: members read" on storage.objects;
+create policy "proof bucket: members read submitted" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'proof' and public.can_use_proof_object(name) and (
+      owner_id = (select auth.uid())::text
+      or exists (select 1 from public.proof p where p.storage_path = objects.name)
+    )
+  );
+
 -- M4A and WAV each have two names, depending on the browser.
 update storage.buckets set allowed_mime_types = array[
   'image/jpeg', 'image/png', 'image/webp', 'image/heic',

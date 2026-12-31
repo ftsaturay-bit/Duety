@@ -51,6 +51,8 @@ async function TasksTab({ id, userId, isLeader, members, project }: ProjectData)
       .from("proof")
       .select("id, task_id, kind, storage_path, url, created_at, tasks!inner(project_id)")
       .eq("tasks.project_id", id)
+      // An answer holds 1,000 rows at most, so a huge project loses its oldest proof, not its newest.
+      .order("created_at", { ascending: false })
       .order("id"),
     supabase.rpc("my_reviews", { p_project_id: id }),
   ]);

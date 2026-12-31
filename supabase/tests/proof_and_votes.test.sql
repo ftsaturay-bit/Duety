@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 set local role postgres;
 
-select plan(110);
+select plan(112);
 
 -- leader a1, members b2, c3 and d4, outsider e5
 insert into auth.users (id, email) values
@@ -329,6 +329,9 @@ select throws_ok($$ insert into public.proof (task_id, kind, url) values (pg_tem
 
 select throws_ok($$ select pg_temp.upload('c3', current_setting('t.folder') || 'a.pdf') $$, '42501', null, 'another member cannot upload to the task');
 select lives_ok($$ select pg_temp.upload('b2', current_setting('t.folder') || 'a.pdf') $$, 'the owner can upload');
+select is((select count(*)::int from storage.objects where name like '%/a.pdf'), 1, 'the uploader can read a file before submitting it');
+select pg_temp.act_as('c3');
+select is((select count(*)::int from storage.objects where name like '%/a.pdf'), 0, '...but other members cannot');
 select is(pg_temp.items(jsonb_build_array(
   jsonb_build_object('kind', 'file', 'storage_path', current_setting('t.folder') || 'a.pdf'),
   '{"kind":"link","url":" HTTPS://example.test/video "}'::jsonb)), 'submitted', 'a file and a link are submitted together');
