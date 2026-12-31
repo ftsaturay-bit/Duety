@@ -11,7 +11,7 @@ delete from public.email_tries;
 update public.notices set email_status = 'dropped' where email_status in ('waiting', 'claimed');
 delete from vault.secrets where name in ('warning_email_site', 'warning_email_secret');
 
-select plan(63);
+select plan(70);
 
 -- leader a1, members b2 and c3
 insert into auth.users (id, email) values
@@ -142,9 +142,16 @@ select is(pg_temp.after('group_alert', $$ update public.tasks set status = 'chan
 select is(pg_temp.after('at_risk', $$ update public.tasks set deadline = pg_temp.at('12 hours') TASK;
   update public.notices set warn_from = (select warn_from from public.tasks TASK) where task_id = pg_temp.id('task') $$),
   '- / at_risk dropped 0', 'the deadline has passed: dropped');
-select is(pg_temp.after('at_risk', $$ update public.tasks set agreed_hours = 1 TASK $$), '- / at_risk dropped 0', 'not at risk anymore: dropped');
+select is(pg_temp.after('at_risk', $$ update public.tasks set agreed_hours = 1 TASK $$), '- / at_risk waiting 0', 'not at risk anymore: waits');
+select is(pg_temp.claim('14 hours 44 minutes'), '-', '...until it is again');
+select is(pg_temp.claim('14 hours 45 minutes'), 'ben: at_risk Poster', '...and then goes out');
 select is(pg_temp.after('at_risk', $$ select pg_temp.warn('b2', 'group_alert'); update public.tasks set agreed_hours = 1 TASK $$),
-  'ben: group_alert Poster / at_risk dropped 0, group_alert claimed 1', '...and the milder one goes out instead');
+  'ben: group_alert Poster / at_risk waiting 0, group_alert claimed 1', '...the milder one goes out meanwhile');
+select pg_temp.finish('sent');
+select is(pg_temp.claim('14 hours 45 minutes'), 'ben: at_risk Poster', '...and the later one follows');
+select is(pg_temp.after('at_risk', $$ update public.tasks set agreed_hours = 1 TASK;
+  update public.notices set created_at = created_at - interval '1 day' where task_id = pg_temp.id('task') $$), '- / at_risk waiting 0', 'age does not drop it while it waits for that');
+select is(pg_temp.after('at_risk', $$ update public.tasks set agreed_hours = 1, status = 'submitted' TASK $$), '- / at_risk dropped 0', '...but finished work does');
 select is(pg_temp.after('group_alert', $$ update public.members set left_at = now()
   where project_id = pg_temp.id('project') and user_id = pg_temp.uid('b2') $$), '- / group_alert dropped 0', 'someone who left: dropped');
 select is(pg_temp.after('group_alert', $$ update auth.users set email = null where id = pg_temp.uid('b2') $$), '- / group_alert dropped 0', 'no address: dropped');
@@ -236,6 +243,8 @@ select is(pg_temp.ask('22 hours'), '-', 'nothing is called at night');
 select is(pg_temp.ask(), 'POST https://duety.test/api/send-emails Bearer test-secret 60000', 'with both, the site is called');
 select pg_temp.claim();
 select is(pg_temp.ask(), '-', 'nothing waiting: nothing is called');
+select pg_temp.after('at_risk', $$ update public.tasks set agreed_hours = 1 TASK $$);
+select is(pg_temp.ask(), '-', '...or only one that is not at risk now');
 
 -- Who can do what --------------------------------------------------------------------------------------
 select is((select schedule || ' ' || command from cron.job where jobname = 'send-warning-emails'),
@@ -249,6 +258,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('b2'), 'role', 'authenticated')::text, true);
 select throws_ok($$ select * from public.claim_warning_emails(1) $$, '42501', null, 'members cannot claim');
 select throws_ok($$ select public.finish_warning_email(gen_random_uuid(), 'sent') $$, '42501', null, '...or report');
+select throws_ok($$ select public.is_early_notice('at_risk', gen_random_uuid(), now()) $$, '42501', null, '...or ask about a task');
 select throws_ok($$ select public.request_warning_emails() $$, '42501', null, '...or ask for sending');
 select throws_ok($$ select email_id from public.notices $$, '42501', null, '...or see that an email went out');
 select throws_ok($$ select * from public.email_tries $$, '42501', null, '...or count them');

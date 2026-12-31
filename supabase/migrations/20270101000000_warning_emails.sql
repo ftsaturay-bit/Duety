@@ -14,6 +14,16 @@ create table public.email_tries (
 alter table public.email_tries enable row level security;
 revoke all on table public.email_tries from anon, authenticated, service_role;
 
+-- An "at risk" warning whose task got fewer hours: not true now, but it can be
+-- again. It waits, because the same warning is never made twice.
+create function public.is_early_notice(p_kind text, p_task_id uuid, p_now timestamptz)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select p_kind = 'at_risk' and p_now < t.deadline - t.agreed_hours * 1.25 * interval '1 hour'
+  from public.tasks t where t.id = p_task_id;
+$$;
+
 -- Gives the site a batch: one email per person, with everything waiting for them.
 -- p_now is only for tests.
 create function public.claim_warning_emails(p_limit integer, p_now timestamptz default null)
@@ -31,17 +41,16 @@ begin
   if extract(hour from v_now at time zone 'Asia/Manila') not between 7 and 21 then
     return;
   end if;
-  -- One claim at a time, so a person's warnings are never split over two emails.
-  if not pg_try_advisory_xact_lock(hashtext('claim_warning_emails')) then
-    return;
-  end if;
+  -- See mark_notices_read. Also one claim at a time, so a person's warnings are
+  -- never split over two emails.
+  perform pg_advisory_xact_lock(hashtext('change_notices'));
 
   -- Drop what no longer matters. The same rules as whyOutdated in lib/notices.ts,
   -- plus: a new countdown, a passed deadline and someone who left.
   update public.notices n set email_status = 'dropped'
   where n.email_status = 'waiting' and (
     -- Covers the night and a short outage. Switching emails on never sends old ones.
-    n.created_at <= v_now - interval '12 hours'
+    (n.created_at <= v_now - interval '12 hours' and not public.is_early_notice(n.kind, n.task_id, v_now))
     or not exists (
       select 1 from public.tasks t
       join public.members m on m.project_id = t.project_id and m.user_id = n.user_id
@@ -51,7 +60,6 @@ begin
         and t.status in ('open', 'assigned', 'changes_requested')
         and v_now < t.deadline
         and (n.kind <> 'nudge' or t.current_owner = n.user_id)
-        and (n.kind <> 'at_risk' or v_now >= t.deadline - t.agreed_hours * 1.25 * interval '1 hour')
     )
   );
   -- Of several warnings about one task, only the latest kind.
@@ -60,6 +68,7 @@ begin
     select 1 from public.notices l
     where l.task_id = n.task_id and l.user_id = n.user_id and l.warn_from = n.warn_from
       and l.email_status <> 'dropped'
+      and not (l.email_status = 'waiting' and public.is_early_notice(l.kind, l.task_id, v_now))
       and array_position(array['nudge', 'group_alert', 'at_risk'], l.kind)
         > array_position(array['nudge', 'group_alert', 'at_risk'], n.kind)
   );
@@ -69,7 +78,8 @@ begin
   select 300 - count(*) into v_left from public.email_tries;
 
   for v_user_id in
-    select n.user_id from public.notices n where n.email_status = 'waiting'
+    select n.user_id from public.notices n
+    where n.email_status = 'waiting' and not public.is_early_notice(n.kind, n.task_id, v_now)
     group by n.user_id order by min(n.created_at), n.user_id
     limit greatest(least(p_limit, v_left), 0)
   loop
@@ -77,7 +87,8 @@ begin
     update public.notices n
     set email_status = 'claimed', email_id = v_email_id, email_claimed_at = v_now,
       email_attempts = n.email_attempts + 1
-    where n.user_id = v_user_id and n.email_status = 'waiting';
+    where n.user_id = v_user_id and n.email_status = 'waiting'
+      and not public.is_early_notice(n.kind, n.task_id, v_now);
 
     return query
     select v_email_id, u.email::text, jsonb_agg(jsonb_build_object(
@@ -106,6 +117,7 @@ returns void
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('change_notices'));
   update public.notices n
   set email_status = case p_result
       when 'sent' then 'sent'
@@ -131,13 +143,17 @@ declare
   v_site text;
   v_secret text;
 begin
+  perform pg_advisory_xact_lock(hashtext('change_notices'));
   -- The site stopped before reporting (it gets a minute at most). The email may
   -- have gone out, so it is not sent again.
   update public.notices set email_status = 'failed'
   where email_status = 'claimed' and email_claimed_at < v_now - interval '5 minutes';
 
   if extract(hour from v_now at time zone 'Asia/Manila') not between 7 and 21
-    or not exists (select 1 from public.notices where email_status = 'waiting') then
+    or not exists (
+      select 1 from public.notices n
+      where n.email_status = 'waiting' and not public.is_early_notice(n.kind, n.task_id, v_now)
+    ) then
     return;
   end if;
 
@@ -161,6 +177,7 @@ $$;
 -- ---------------------------------------------------------------------------
 
 revoke execute on function
+  public.is_early_notice(text, uuid, timestamptz),
   public.claim_warning_emails(integer, timestamptz), public.finish_warning_email(uuid, text),
   public.request_warning_emails(timestamptz)
 from public, anon, authenticated, service_role;

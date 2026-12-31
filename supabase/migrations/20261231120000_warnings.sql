@@ -74,6 +74,9 @@ as $$
 declare
   v_user_id uuid := public.require_confirmed_user();
 begin
+  -- Everything that updates notices takes this lock, so the emails and the bell
+  -- never wait for each other's rows (a deadlock).
+  perform pg_advisory_xact_lock(hashtext('change_notices'));
   update public.notices n set read_at = clock_timestamp()
   where n.user_id = v_user_id and n.read_at is null and public.is_member(n.project_id)
     and (n.created_at, n.id) <= (

@@ -40,7 +40,8 @@ export async function loadNotices(supabase: SupabaseClient) {
 // person. The last safe start is never shown as a time, only the hours it takes.
 export function describeNotice(kind: NoticeKind, task: NoticeTask, now: number) {
   const due = formatManila(task.deadline);
-  if (now >= Date.parse(task.deadline)) {
+  const unfinished = ["open", "assigned", "changes_requested"].includes(task.status);
+  if (unfinished && now >= Date.parse(task.deadline)) {
     return { title: `${task.title} is late.`, detail: `It was due ${due}.`, late: true };
   }
   const open = task.status === "open";
@@ -58,9 +59,11 @@ export function whyOutdated(kind: NoticeKind, task: NoticeTask, userId: string, 
   if (task.status === "approved") return "Approved since then";
   if (task.status === "removed") return "Removed since then";
   if (kind === "nudge" && task.current_owner !== userId) return "Not your task anymore";
-  // More time or fewer hours.
-  if (kind === "at_risk" && now < lastSafeStart(task.deadline, task.agreed_hours).getTime()) {
-    return "Not at risk anymore";
+  // A later deadline or fewer hours. A warning never comes earlier than this many
+  // hours before the last safe start.
+  const hours = { nudge: 48, group_alert: 24, at_risk: 0 }[kind];
+  if (now < lastSafeStart(task.deadline, task.agreed_hours).getTime() - hours * 60 * 60 * 1000) {
+    return kind === "at_risk" ? "Not at risk anymore" : "There's more time now";
   }
   return null;
 }

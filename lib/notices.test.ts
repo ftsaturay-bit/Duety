@@ -32,6 +32,13 @@ it("says late after the deadline, whatever the warning was", () => {
   expect(text("nudge", task, Date.parse(task.deadline))).toBe("Poster is late. It was due Mar 10, 2026, 8:00 PM.");
 });
 
+it("never calls finished work late", () => {
+  for (const status of ["submitted", "approved", "removed"]) {
+    const { title, late } = describeNotice("group_alert", { ...task, status }, Date.parse(task.deadline) + 1);
+    expect([title, late]).toEqual(["Poster isn't finished yet.", false]);
+  }
+});
+
 it("knows when a warning no longer matters", () => {
   const why = (kind: Notice["kind"], change = {}, user = "me") =>
     whyOutdated(kind, { ...task, ...change }, user, before);
@@ -43,7 +50,12 @@ it("knows when a warning no longer matters", () => {
   expect(why("nudge", { status: "approved" })).toBe("Approved since then");
   expect(why("group_alert", { status: "removed" })).toBe("Removed since then");
   expect(why("nudge", {}, "you")).toBe("Not your task anymore");
+  // The last safe start is 10 days away, then 47 hours, then 25 hours.
   expect(why("at_risk", { deadline: "2026-03-20T12:00:00Z" })).toBe("Not at risk anymore");
+  expect(why("nudge", { deadline: "2026-03-20T12:00:00Z" })).toBe("There's more time now");
+  expect(why("group_alert", { deadline: "2026-03-20T12:00:00Z" })).toBe("There's more time now");
+  expect(why("nudge", { deadline: "2026-03-12T11:45:00Z" })).toBeNull();
+  expect(why("group_alert", { deadline: "2026-03-11T13:45:00Z" })).toBe("There's more time now");
 });
 
 it("splits by Philippine day", () => {
