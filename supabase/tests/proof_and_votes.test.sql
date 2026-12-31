@@ -116,8 +116,13 @@ begin
     execute format('select string_agg(ctid::text || x::text, %L order by ctid) from public.%I x', ',', v_table) into v_rows;
     v_all := v_all || coalesce(v_rows, '-');
   end loop;
+  -- Only the columns they were granted: warn_from on tasks is not.
   foreach v_table in array array['tasks', 'projects', 'profiles', 'plan_changes'] loop
-    execute format('select string_agg(x::text, %L order by x::text) from (select * from public.%I) x', ',', v_table) into v_rows;
+    execute format('select string_agg(x::text, %L order by x::text) from (select %s from public.%I) x', ',', (
+      select string_agg(quote_ident(attname), ',' order by attnum) from pg_attribute
+      where attrelid = ('public.' || v_table)::regclass and attnum > 0 and not attisdropped
+        and has_column_privilege(attrelid, attnum, 'select')
+    ), v_table) into v_rows;
     v_all := v_all || coalesce(v_rows, '-');
   end loop;
   return md5(v_all);
