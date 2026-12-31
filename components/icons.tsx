@@ -51,8 +51,8 @@ export const TasksIcon = () => (
   </Icon>
 );
 
-export const CalendarIcon = () => (
-  <Icon>
+export const CalendarIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
     <rect x="4" y="5" width="16" height="16" rx="2" />
     <path d="M4 10h16M8 3v4M16 3v4" />
   </Icon>
@@ -80,5 +80,29 @@ export const ActivityIcon = () => (
 export const ThemeIcon = () => (
   <Icon>
     <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+  </Icon>
+);
+
+export const UploadIcon = () => (
+  <Icon>
+    <path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </Icon>
+);
+
+export const FileIcon = () => (
+  <Icon>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" />
+  </Icon>
+);
+
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+);
+
+export const MailIcon = () => (
+  <Icon>
+    <path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3.5 7.5 12 13l8.5-5.5" />
   </Icon>
 );

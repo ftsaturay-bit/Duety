@@ -65,6 +65,11 @@ body {
   color: var(--color-ink);
 }
 
+/* The page stays still behind a pop-up window. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* Strong ring for contrast, with a soft glow. */
 :focus-visible {
   outline: 2px solid var(--color-ink);
@@ -72,7 +77,88 @@ body {
   box-shadow: 0 0 0 6px var(--color-soft);
 }
 
+/* Fades the edges of a scrolling list where there is more to see. It follows the
+   scroll position with CSS only. Browsers without that show plain edges. */
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-top {
+  to {
+    --fade-top: 2rem;
+  }
+}
+
+@keyframes fade-bottom {
+  from {
+    --fade-bottom: 2rem;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-fade {
+    scroll-padding-block: 2rem;
+    mask-image: linear-gradient(
+      transparent,
+      #000 var(--fade-top) calc(100% - var(--fade-bottom)),
+      transparent
+    );
+    /* The 1s only has to be above 0: scrolling drives it, not time. */
+    animation:
+      fade-top 1s linear both,
+      fade-bottom 1s linear both;
+    animation-timeline: scroll(self);
+    animation-range:
+      0 2rem,
+      calc(100% - 2rem) 100%;
+  }
+
+  /* A mask would cut off the list's own focus ring. */
+  .scroll-fade:focus-visible {
+    mask-image: none;
+  }
+}
+
+/* The new mode spreads over the old one in a growing circle. theme-switch.tsx says from where. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: spread 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--spread-from));
+  }
+  to {
+    clip-path: circle(var(--spread-radius) at var(--spread-from));
+  }
+}
+
+/* The colors inside the circle are the new mode's right away, instead of fading in. */
+:root:active-view-transition * {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

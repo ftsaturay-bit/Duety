@@ -14,7 +14,8 @@ type Props = {
 
 const group = "px-3 pt-4 pb-1 text-xs text-muted";
 
-// Always open on wide screens. On phones, a menu button opens it.
+// Always open on wide screens, where it stays in place while the page scrolls and
+// scrolls by itself if it is too tall. On phones, a menu button opens it.
 export function Sidebar({ projects, children }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -34,7 +35,7 @@ export function Sidebar({ projects, children }: Props) {
   );
 
   return (
-    <div className="border-b border-line bg-side p-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
+    <div className="border-b border-line bg-side p-4 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 md:[scrollbar-color:var(--color-field)_transparent] md:[scrollbar-width:thin]">
       <div className="flex items-center justify-between px-3">
         <span className="font-serif text-2xl font-semibold">Duety</span>
         <button

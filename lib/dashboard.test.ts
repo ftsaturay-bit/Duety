@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDashboard, groupMyTasks } from "./dashboard";
+import { accomplished, buildDashboard, groupMyTasks, tasksToApprove, type Review } from "./dashboard";
 import type { PlanChange } from "./plan-changes";
 
 const project = (id: string, plan_confirmed_at: string | null = null) => ({
@@ -45,6 +45,40 @@ it("groupMyTasks splits my tasks into late, the next 7 days and later", () => {
     ["tonight", "end of day seven"],
     ["midnight after"],
   ]);
+});
+
+it("tasksToApprove lists what I can vote on and haven't, oldest first", () => {
+  const review = (task_id: string, submitted_at: string, changes: Partial<Review> = {}): Review => ({
+    task_id,
+    submitted_at,
+    can_vote: true,
+    my_choice: null,
+    changes_reason: null,
+    ...changes,
+  });
+  const tasks = ["newer", "older", "voted", "my own"].map((id) => task(id, "a", { status: "submitted" }));
+  const waiting = tasksToApprove([project("a")], tasks, [
+    review("newer", "2026-05-01T12:00:00.5+00:00"),
+    review("older", "2026-05-01T11:00:00.123456+00:00"),
+    review("voted", "2026-05-01T10:00:00+00:00", { my_choice: "approve" }),
+    review("my own", "2026-05-01T10:00:00+00:00", { can_vote: false }),
+    review("not loaded", "2026-05-01T10:00:00+00:00"),
+  ]);
+  expect(waiting.map((t) => [t.title, t.project, t.submitted_at])).toEqual([
+    ["older", "Project a", "2026-05-01T11:00:00.123456+00:00"],
+    ["newer", "Project a", "2026-05-01T12:00:00.5+00:00"],
+  ]);
+});
+
+it("accomplished counts my approved tasks out of all I own", () => {
+  const tasks = [
+    task("1", "a", { status: "approved" }),
+    task("2", "b", { status: "submitted" }),
+    task("3", "a", { status: "removed" }),
+    task("4", "a", { status: "approved", current_owner: "you" }),
+  ];
+  expect(accomplished("me", tasks)).toEqual({ done: 1, total: 2 });
+  expect(accomplished("ben", tasks)).toBeNull();
 });
 
 describe("buildDashboard", () => {

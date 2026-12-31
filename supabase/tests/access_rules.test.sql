@@ -7,7 +7,7 @@ set local search_path = public, extensions;
 -- schema. Act as postgres, the migration owner, as on the local stack.
 set local role postgres;
 
-select plan(45);
+select plan(46);
 
 -- Fixed ids --------------------------------------------------------------
 -- leader  a1, member  b2, pending invitee  p3, outsider  c4
@@ -151,14 +151,14 @@ select throws_ok($$ update public.projects set invite_token = 'x' $$,
 
 select throws_ok($$ update public.members set job_title = 'Boss' $$,
   '42501', null, 'member cannot update job titles directly');
-select lives_ok($$
+select throws_ok($$
   insert into public.proof (task_id, kind, url)
   values ('22222222-2222-2222-2222-222222222222', 'link', 'https://example.test/video')
-$$, 'task owner can add link proof');
+$$, '42501', null, 'task owner cannot add proof directly, only through submit_work');
 select lives_ok($$
   insert into storage.objects (bucket_id, name)
   values ('proof', '11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/x.pdf')
-$$, 'member can upload to the project''s proof folder');
+$$, 'task owner can upload to the task''s proof folder');
 
 -- Leader ------------------------------------------------------------------------
 select set_config('request.jwt.claims',
@@ -167,6 +167,10 @@ select throws_ok($$
   insert into public.proof (task_id, kind, url)
   values ('22222222-2222-2222-2222-222222222222', 'link', 'https://example.test/other')
 $$, '42501', null, 'someone who does not own the task cannot add proof');
+select throws_ok($$
+  insert into storage.objects (bucket_id, name)
+  values ('proof', '11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/y.pdf')
+$$, '42501', null, 'someone who does not own the task cannot upload to its folder');
 select throws_ok($$ update public.members set job_title = 'Designer' $$,
   '42501', null, 'leader cannot update job titles directly, only through set_job_title');
 select is((select count(*) from public.profiles)::int, 3,
